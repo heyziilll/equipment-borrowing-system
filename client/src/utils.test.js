@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canBorrow, canManageInventory, csvUrl, equipmentStatusClass } from "./utils";
+import { canBorrow, canManageInventory, canReserveEquipment, csvUrl, equipmentStatusClass } from "./utils";
 
 describe("role-aware UI helpers", () => {
   it("allows student and faculty borrowing only", () => {
@@ -12,6 +12,14 @@ describe("role-aware UI helpers", () => {
     expect(canManageInventory("administrator")).toBe(true);
     expect(canManageInventory("custodian")).toBe(true);
     expect(canManageInventory("student")).toBe(false);
+  });
+
+  it("allows reservations from shared stock unless equipment is unavailable", () => {
+    expect(canReserveEquipment("Available")).toBe(true);
+    expect(canReserveEquipment("Reserved")).toBe(true);
+    expect(canReserveEquipment("Checked Out")).toBe(true);
+    expect(canReserveEquipment("Under Maintenance")).toBe(false);
+    expect(canReserveEquipment("Lost")).toBe(false);
   });
 
   it("builds report export paths", () => {

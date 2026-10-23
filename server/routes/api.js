@@ -95,14 +95,11 @@ router.post("/auth/register", async (req, res) => {
     const registrationSchema = z.object({
         role: z.enum(["student", "faculty"]).default("student"),
         fullName: z.string().trim().min(2).max(160),
-        studentId: z.string().trim().min(3).max(40).optional(),
+        studentId: z.string().trim().min(3).max(40),
         email: emailSchema,
         program: z.string().trim().min(2).max(120).optional(),
         password: passwordSchema
     }).strict().superRefine((input, context) => {
-        if (input.role === "student" && !input.studentId) {
-            context.addIssue({ code: "custom", path: ["studentId"], message: "Student ID is required for student accounts." });
-        }
         if (input.role === "student" && !input.program) {
             context.addIssue({ code: "custom", path: ["program"], message: "Program is required for student accounts." });
         }
@@ -307,18 +304,18 @@ router.get("/auth/me", ...passwordUpdateAllowed, async (req, res) => {
 router.patch("/auth/profile", ...authRequired, async (req, res) => {
     const input = parse(z.object({
         fullName: z.string().trim().min(2).max(160),
-        studentId: z.string().trim().min(3).max(40).nullable().optional(),
+        studentId: z.string().trim().min(3).max(40),
         program: z.string().trim().min(2).max(120).nullable().optional()
     }).strict(), req.body);
-    if (req.user.role === "student" && (!input.studentId || !input.program)) {
-        return res.status(400).json({ error: "Student profiles require a student ID and program." });
+    if (req.user.role === "student" && !input.program) {
+        return res.status(400).json({ error: "Student profiles require a program." });
     }
     await db.execute(
         `UPDATE users SET full_name = ?,
-             student_id = CASE WHEN ? IN ('student', 'faculty') THEN ? ELSE student_id END,
+             student_id = ?,
              program = CASE WHEN ? IN ('student', 'faculty') THEN ? ELSE program END
          WHERE id = ?`,
-        [input.fullName, req.user.role, input.studentId ?? null, req.user.role, input.program ?? null, req.user.id]
+        [input.fullName, input.studentId, req.user.role, input.program ?? null, req.user.id]
     );
     const [rows] = await db.execute(
         `SELECT u.id, u.student_id AS studentId, u.full_name AS fullName, u.email,
@@ -355,7 +352,7 @@ router.post("/users", ...adminOnly, async (req, res) => {
     const input = parse(z.object({
         role: z.enum(["student", "faculty", "custodian", "administrator"]),
         fullName: z.string().trim().min(2).max(160).optional(),
-        studentId: z.string().trim().min(3).max(40).optional(),
+        studentId: z.string().trim().min(3).max(40),
         email: emailSchema,
         program: z.string().trim().min(2).max(120).optional()
     }).strict(), req.body);

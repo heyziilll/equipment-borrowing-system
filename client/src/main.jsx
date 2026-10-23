@@ -8,7 +8,7 @@ import {
   Eye, EyeOff, TriangleAlert, Users
 } from "lucide-react";
 import api from "./api";
-import { borrowerRoles, canBorrow, canManageInventory, equipmentStatusClass } from "./utils";
+import { borrowerRoles, canBorrow, canManageInventory, canReserveEquipment, equipmentStatusClass } from "./utils";
 import "./style.css";
 
 const AuthContext = createContext(null);
@@ -92,7 +92,7 @@ function AuthPage({ mode }) {
     try {
       const endpoint = mode === "register" ? "register" : mode === "forgot" ? "forgot-password" : "login";
       const payload = mode === "register"
-        ? { ...form, studentId: form.role === "student" ? form.studentId : undefined, program: form.role === "student" ? form.program : undefined }
+        ? { ...form, program: form.role === "student" ? form.program : undefined }
         : mode === "forgot"
           ? { email: form.email }
           : { email: form.email, password: form.password };
@@ -125,10 +125,10 @@ function AuthPage({ mode }) {
           <Link to="/login" className="flex items-center gap-2 text-sm font-semibold text-blue-700 lg:hidden"><Boxes size={19} /> EBS Campus</Link>
           <h2 className="mt-6 text-2xl font-semibold text-slate-900">{title}</h2><p className="mt-2 text-sm text-slate-500">{mode === "register" ? "Use your institutional details to get started." : mode === "forgot" ? "We’ll send a secure reset link if your account exists." : "Sign in with your verified institutional account."}</p>
           <form className="mt-7 space-y-4" onSubmit={submit}>
-            {mode === "register" && <><label className="block text-sm font-medium text-slate-700">Borrower type<select className="field mt-1.5" value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value, studentId: "", program: "" })}><option value="student">Student</option><option value="faculty">Faculty / Instructor</option></select></label><Field label="Full name" value={form.fullName} onChange={(v) => setForm({ ...form, fullName: v })} placeholder="Ex. Juan Dela Cruz" autoComplete="name" required />{form.role === "student" && <><Field label="Student ID" value={form.studentId} onChange={(v) => setForm({ ...form, studentId: v })} placeholder="Ex. 2410784" required /><Field label="Program of study" value={form.program} onChange={(v) => setForm({ ...form, program: v })} placeholder="Ex. BSIT" required /></>}</>}
+            {mode === "register" && <><label className="block text-sm font-medium text-slate-700">Borrower type<select className="field mt-1.5" value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value, studentId: "", program: "" })}><option value="student">Student</option><option value="faculty">Faculty / Instructor</option></select></label><Field label="Full name" value={form.fullName} onChange={(v) => setForm({ ...form, fullName: v })} placeholder="Ex. Juan Dela Cruz" autoComplete="name" required /><Field label="ID Number" value={form.studentId} onChange={(v) => setForm({ ...form, studentId: v })} required />{form.role === "student" && <Field label="Program of study" value={form.program} onChange={(v) => setForm({ ...form, program: v })} placeholder="Ex. BSIT" required />}</>}
             <Field label="Institutional email" type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} placeholder={mode === "register" ? form.role === "faculty" ? "Ex. instructor@my.cspc.edu.ph" : "Ex. student@my.cspc.edu.ph" : "Enter your institutional email"} required />
             {mode !== "forgot" && <Field label="Password" type="password" minLength={mode === "register" ? 12 : undefined} value={form.password} onChange={(v) => setForm({ ...form, password: v })} placeholder={mode === "register" ? "At least 12 characters" : "Enter your password"} required />}
-            {mode === "register" && <p className="text-xs leading-5 text-slate-500">Passwords must be at least 12 characters. Students provide their student ID and program; faculty and instructors provide their name and institutional email.</p>}
+            {mode === "register" && <p className="text-xs leading-5 text-slate-500">Passwords must be at least 12 characters. All borrowers provide an ID Number; students also provide their program.</p>}
             <Notice message={message} error={error} />
             {developmentLink && <a className="mb-4 block break-all text-sm text-blue-700 underline" href={developmentLink}>Development link: {developmentLink}</a>}
             <button className="btn-primary w-full py-3" disabled={busy}>{busy ? "Please wait…" : mode === "register" ? "Create account" : mode === "forgot" ? "Send reset link" : "Sign in"}</button>
@@ -343,7 +343,7 @@ function EquipmentPage() {
   }
   return <><PageHeading eyebrow="Equipment catalogue" title="Find your equipment" /><Notice message={message} error={error} />
     <section className="card p-4 sm:p-5"><div className="grid gap-3 md:grid-cols-[1fr_210px_210px_auto]"><div className="relative min-w-0"><input className="field min-w-0 pr-11" placeholder="Search equipment or asset code" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && load()} /><button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" aria-label="Search equipment" title="Search equipment" onClick={load}><Search size={17} /></button></div><select className="field" value={category} onChange={(e) => { setCategory(e.target.value); }}><option value="">All categories</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select><select className="field" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All statuses</option>{["Available", "Reserved", "Checked Out", "Under Maintenance", "Lost"].map((s) => <option key={s}>{s}</option>)}</select><button className="btn-primary" onClick={load}>Search</button></div>
-      <div className="table-scroll mt-5"><table className="w-full min-w-[900px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>{["Equipment", "Asset code", "Category", "Location", "Quantity", "Status", "Action"].map((h) => <th className="px-4 py-3 font-semibold" key={h}>{h}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{rows.map((item) => <tr key={item.id}><td className="px-4 py-4"><div className="flex items-center gap-3">{item.imageUrl && <img src={item.imageUrl} alt="" className="h-10 w-10 rounded-lg object-cover" />}<span><b className="block text-slate-800">{item.name}</b><span className="text-xs text-slate-500">{item.description}</span></span></div></td><td className="px-4 py-4 font-mono text-xs">{item.assetCode}</td><td className="px-4 py-4">{item.category}</td><td className="px-4 py-4">{item.location}</td><td className="px-4 py-4">{item.quantity}</td><td className="px-4 py-4"><span className={`rounded-full px-2.5 py-1 text-xs ${equipmentStatusClass(item.status)}`}>{item.status}</span></td><td className="px-4 py-4"><div className="flex items-center gap-3">{canBorrow(user.role) && item.status === "Available" && <Link to={`/reserve/${item.id}`} className="font-semibold text-blue-700">Reserve</Link>}{canManageInventory(user.role) && <><button className="font-semibold text-blue-700" onClick={() => { setEditing(item.id); setNewItem({ assetCode: item.assetCode, name: item.name, categoryId: String(item.categoryId), quantity: String(item.quantity), location: item.location, description: item.description || "", status: item.status, serialNumber: item.serialNumber || "" }); }}>Edit</button><label className="cursor-pointer font-semibold text-slate-600">Image<input className="hidden" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => uploadImage(item, e.target.files?.[0])} /></label><button className="font-semibold text-slate-600" onClick={() => showQr(item)}>QR</button>{user.role === "administrator" && <button className="font-semibold text-red-600" onClick={() => archiveItem(item)}>Archive</button>}</>}</div></td></tr>)}</tbody></table>{!rows.length && <div className="py-12 text-center text-sm text-slate-500"><Archive className="mx-auto mb-2 text-slate-300" />No matching equipment found.</div>}</div>
+      <div className="table-scroll mt-5"><table className="w-full min-w-[900px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>{["Equipment", "Asset code", "Category", "Location", "Quantity", "Status", "Action"].map((h) => <th className="px-4 py-3 font-semibold" key={h}>{h}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{rows.map((item) => <tr key={item.id}><td className="px-4 py-4"><div className="flex items-center gap-3">{item.imageUrl && <img src={item.imageUrl} alt="" className="h-10 w-10 rounded-lg object-cover" />}<span><b className="block text-slate-800">{item.name}</b><span className="text-xs text-slate-500">{item.description}</span></span></div></td><td className="px-4 py-4 font-mono text-xs">{item.assetCode}</td><td className="px-4 py-4">{item.category}</td><td className="px-4 py-4">{item.location}</td><td className="px-4 py-4">{item.quantity}</td><td className="px-4 py-4"><span className={`rounded-full px-2.5 py-1 text-xs ${equipmentStatusClass(item.status)}`}>{item.status}</span></td><td className="px-4 py-4"><div className="flex items-center gap-3">{canBorrow(user.role) && canReserveEquipment(item.status) && <Link to={`/reserve/${item.id}`} className="font-semibold text-blue-700">Reserve</Link>}{canManageInventory(user.role) && <><button className="font-semibold text-blue-700" onClick={() => { setEditing(item.id); setNewItem({ assetCode: item.assetCode, name: item.name, categoryId: String(item.categoryId), quantity: String(item.quantity), location: item.location, description: item.description || "", status: item.status, serialNumber: item.serialNumber || "" }); }}>Edit</button><label className="cursor-pointer font-semibold text-slate-600">Image<input className="hidden" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => uploadImage(item, e.target.files?.[0])} /></label><button className="font-semibold text-slate-600" onClick={() => showQr(item)}>QR</button>{user.role === "administrator" && <button className="font-semibold text-red-600" onClick={() => archiveItem(item)}>Archive</button>}</>}</div></td></tr>)}</tbody></table>{!rows.length && <div className="py-12 text-center text-sm text-slate-500"><Archive className="mx-auto mb-2 text-slate-300" />No matching equipment found.</div>}</div>
     </section>
     {qr && <section ref={qrSectionRef} className="card mt-5 flex flex-wrap items-center gap-5 p-5"><img src={qr.image} alt={`QR code for ${qr.name}`} className="h-32 w-32" /><div><h2 className="font-semibold">{qr.name} QR code</h2><p className="mt-1 font-mono text-xs text-slate-500">{rows.find((item) => item.id === qr.id)?.qrCode}</p><button className="mt-3 text-sm font-semibold text-blue-700" onClick={() => setQr(null)}>Close</button></div></section>}
     {editing && <section ref={editSectionRef} className="card mt-5 p-5"><h2 className="font-semibold">Edit equipment</h2><form onSubmit={saveEdit} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><Field label="Asset code" value={newItem.assetCode} onChange={(v) => setNewItem({ ...newItem, assetCode: v })} required /><Field label="Equipment name" value={newItem.name} onChange={(v) => setNewItem({ ...newItem, name: v })} required /><label className="block text-sm font-medium">Category<select className="field mt-1.5" required value={newItem.categoryId} onChange={(e) => setNewItem({ ...newItem, categoryId: e.target.value })}><option value="">Select category</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><Field label="Serial number" value={newItem.serialNumber} onChange={(v) => setNewItem({ ...newItem, serialNumber: v })} /><Field label="Quantity" type="number" value={newItem.quantity} onChange={(v) => setNewItem({ ...newItem, quantity: v })} required /><Field label="Storage location" value={newItem.location} onChange={(v) => setNewItem({ ...newItem, location: v })} required /><Field label="Description" value={newItem.description} onChange={(v) => setNewItem({ ...newItem, description: v })} /><button className="btn-primary">Save changes</button><button type="button" className="btn-secondary" onClick={() => setEditing(null)}>Cancel</button></form></section>}
@@ -498,7 +498,8 @@ function ProfilePage() {
     try {
       const { data } = await api.patch("/auth/profile", {
         fullName: form.fullName,
-        ...(isBorrower ? { studentId: form.studentId || null, program: form.program || null } : {})
+        studentId: form.studentId,
+        ...(isBorrower ? { program: form.program || null } : {})
       });
       setUser(data.user);
       setForm({
@@ -551,8 +552,8 @@ function ProfilePage() {
       <form className="space-y-4" onSubmit={saveProfile}>
         <Field label="Full name" value={form.fullName} onChange={(value) => setForm({ ...form, fullName: value })} autoComplete="name" required />
         <label className="block text-sm font-medium text-slate-700">Email address<input className="field mt-1.5 bg-slate-50 text-slate-600" value={user.email} readOnly aria-readonly="true" /><span className="mt-1 block text-xs font-normal text-slate-500">To change your email, contact an administrator so verification can be handled.</span></label>
+        <Field label="ID Number" value={form.studentId} onChange={(value) => setForm({ ...form, studentId: value })} required />
         {isBorrower && <>
-          {user.role === "student" && <Field label="Student ID" value={form.studentId} onChange={(value) => setForm({ ...form, studentId: value })} required />}
           <Field label="Program of study" value={form.program} onChange={(value) => setForm({ ...form, program: value })} required={user.role === "student"} />
         </>}
         <button className="btn-primary" disabled={busy}>{busy ? "Saving…" : "Save profile"}</button>
@@ -802,9 +803,10 @@ function AdminPage() {
       const { data } = await api.post("/users", {
         role: form.role,
         email: form.email,
+        studentId: form.studentId,
         ...(borrowerRoles.includes(form.role) ? {
           fullName: form.fullName,
-          ...(form.role === "student" ? { studentId: form.studentId, program: form.program } : {})
+          ...(form.role === "student" ? { program: form.program } : {})
         } : {})
       });
       setError(false); setNotice(data.message); setActionLinks(data.setupLinks || null);
@@ -862,7 +864,8 @@ function AdminPage() {
           <label className="block text-sm font-medium">Role<select className="field mt-1.5" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>{["student", "faculty", "custodian", "administrator"].map((role) => <option key={role}>{role}</option>)}</select></label>
           {borrowerRoles.includes(form.role) && <Field label="Full name" value={form.fullName} onChange={(value) => setForm({ ...form, fullName: value })} placeholder="Ex. Juan Dela Cruz" autoComplete="name" required />}
           <Field label="Institutional email" type="email" value={form.email} onChange={(value) => setForm({ ...form, email: value })} required />
-          {form.role === "student" && <><Field label="Student ID" value={form.studentId} onChange={(value) => setForm({ ...form, studentId: value })} required /><Field label="Program" value={form.program} onChange={(value) => setForm({ ...form, program: value })} required /></>}
+          <Field label="ID Number" value={form.studentId} onChange={(value) => setForm({ ...form, studentId: value })} required />
+          {form.role === "student" && <Field label="Program" value={form.program} onChange={(value) => setForm({ ...form, program: value })} required />}
           <button className="btn-primary sm:col-span-2">{form.role === "custodian" ? "Create custodian account" : "Create account invite"}</button>
         </form>
       </section>
@@ -880,7 +883,7 @@ function AdminPage() {
       <p className="mt-1 text-sm text-slate-500">Admin approval allows borrower sign-in without verifying mailbox ownership. Approve only people whose campus identity you have checked.</p>
       <div className="table-scroll mt-4">
         <table className="w-full min-w-[900px] text-left text-sm">
-          <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{["Email", "Role", "Student ID", "Program", "Verified / approved", "Account", "Actions"].map((column) => <th className="px-3 py-3" key={column}>{column}</th>)}</tr></thead>
+          <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{["Email", "Role", "ID Number", "Program", "Verified / approved", "Account", "Actions"].map((column) => <th className="px-3 py-3" key={column}>{column}</th>)}</tr></thead>
           <tbody className="divide-y divide-slate-100">
             {accounts.map((account) => <tr key={account.id}>
               <td className="px-3 py-3"><div className="flex min-w-56 items-center gap-2"><input className="field min-w-0 py-2" aria-label={`Full name for ${account.email}`} value={account.fullName || ""} placeholder="Enter actual name" onChange={(event) => setAccounts((current) => current.map((item) => item.id === account.id ? { ...item, fullName: event.target.value } : item))} /><button className="shrink-0 font-medium text-blue-700" onClick={() => saveAccountName(account)}>Save</button></div></td>

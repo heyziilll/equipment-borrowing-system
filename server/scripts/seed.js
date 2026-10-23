@@ -6,8 +6,9 @@ const db = require("../../config/db");
 async function seed() {
     const email = process.env.EBS_ADMIN_EMAIL?.trim().toLowerCase();
     const password = process.env.EBS_ADMIN_PASSWORD;
-    if (!email || !password || password.length < 16) {
-        throw new Error("Set EBS_ADMIN_EMAIL and an EBS_ADMIN_PASSWORD of at least 16 characters before seeding.");
+    const idNumber = process.env.EBS_ADMIN_ID_NUMBER?.trim();
+    if (!email || !password || password.length < 16 || !idNumber || idNumber.length < 3 || idNumber.length > 40) {
+        throw new Error("Set EBS_ADMIN_EMAIL, an EBS_ADMIN_ID_NUMBER (3-40 characters), and an EBS_ADMIN_PASSWORD of at least 16 characters before seeding.");
     }
     const [roles] = await db.execute("SELECT id FROM roles WHERE name = 'administrator'");
     if (!roles.length) throw new Error("Run database/schema.sql first to create the role records.");
@@ -17,9 +18,9 @@ async function seed() {
     } else {
         const hash = await bcrypt.hash(password, 12);
         await db.execute(
-            `INSERT INTO users (role_id, email, password_hash, email_verified_at)
-             VALUES (?, ?, ?, NOW())`,
-            [roles[0].id, email, hash]
+            `INSERT INTO users (role_id, student_id, email, password_hash, email_verified_at)
+             VALUES (?, ?, ?, ?, NOW())`,
+            [roles[0].id, idNumber, email, hash]
         );
         console.log("Initial administrator account created.");
     }

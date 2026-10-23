@@ -45,7 +45,7 @@ A campus web application for discovering academic equipment, requesting reservat
 3. Copy `.env.example` to `.env` (`Copy-Item .env.example .env` in PowerShell) and set database, institutional email domain, and SMTP settings. Never commit `.env`.
    For local development, run `npm run setup:jwt` once to create a strong random JWT secret in `.env` without displaying it. For production, set a managed high-entropy `JWT_SECRET` yourself.
 
-4. Set `EBS_ADMIN_EMAIL` and a unique `EBS_ADMIN_PASSWORD` (at least 16 characters) in `.env`, then create the initial administrator, sample categories, and demo inventory:
+4. Set `EBS_ADMIN_EMAIL`, `EBS_ADMIN_ID_NUMBER`, and a unique `EBS_ADMIN_PASSWORD` (at least 16 characters) in `.env`, then create the initial administrator, sample categories, and demo inventory:
 
    ```sh
    npm run seed
@@ -84,7 +84,7 @@ See `.env.example`. Important settings:
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Outbound email |
 | `CLIENT_ORIGIN` | Comma-separated allowed browser origins |
 | `APP_BASE_URL` | Public UI origin used in verification/reset links |
-| `EBS_ADMIN_EMAIL`, `EBS_ADMIN_PASSWORD` | Initial admin seed credentials; never publish them |
+| `EBS_ADMIN_EMAIL`, `EBS_ADMIN_ID_NUMBER`, `EBS_ADMIN_PASSWORD` | Initial admin account details; never publish them |
 
 Run `npm run setup:jwt` only for local development. It updates only a missing, placeholder, or too-short `JWT_SECRET` in `.env`, preserves valid secrets, and refuses to generate a secret when production is configured.
 
@@ -96,7 +96,7 @@ Borrowers submit requests from the equipment catalogue; submission does not guar
 
 ## Test accounts
 
-No shared/default test passwords are committed. Create the initial administrator through the seed command. Self-registration creates a student or faculty borrower account for the configured institutional email domain. Students provide a student ID and program; faculty/instructors provide their name and institutional email. The borrower can use the one-time email link or an administrator can explicitly approve a student/faculty account from Administration. In development without SMTP, verification links are shown in the UI. For custodian accounts, an administrator creates the account and receives a one-time temporary password to share privately; the custodian must set a personal password at first sign-in. Seeded `DEMO-*` inventory is sample data and must be checked against real campus stock.
+No shared/default test passwords are committed. Create the initial administrator through the seed command. Self-registration creates a student or faculty borrower account for the configured institutional email domain. All users provide an ID Number; students also provide a program. The borrower can use the one-time email link or an administrator can explicitly approve a student/faculty account from Administration. In development without SMTP, verification links are shown in the UI. For custodian accounts, an administrator creates the account and receives a one-time temporary password to share privately; the custodian must set a personal password at first sign-in. Seeded `DEMO-*` inventory is sample data and must be checked against real campus stock.
 
 ## API
 
@@ -142,5 +142,3 @@ See [LICENSE](./LICENSE).
 
 
 Testing pull request.
-
-
