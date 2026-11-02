@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Html5QrcodeScanner } from "html5-qrcode";
@@ -18,7 +18,20 @@ function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
   const [connectionError, setConnectionError] = useState("");
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
+  const [reservationNotificationCount, setReservationNotificationCount] = useState(0);
+  const [notificationError, setNotificationError] = useState("");
   const [retry, setRetry] = useState(0);
+  const refreshUnreadNotifications = useCallback(async () => {
+    try {
+      const { data } = await api.get("/notifications/unread-count");
+      setUnreadNotificationCount(data.unreadCount);
+      setReservationNotificationCount(data.reservationCount);
+      setNotificationError("");
+    } catch (error) {
+      setNotificationError(error.response?.data?.error || "Unread notification status could not be refreshed.");
+    }
+  }, []);
   useEffect(() => {
     setReady(false);
     api.get("/auth/me").then(({ data }) => { setUser(data.user); setConnectionError(""); }).catch((error) => {
@@ -30,7 +43,20 @@ function AuthProvider({ children }) {
       }
     }).finally(() => setReady(true));
   }, [retry]);
-  const value = useMemo(() => ({ user, setUser, ready, connectionError, retryConnection: () => setRetry((value) => value + 1) }), [user, ready, connectionError]);
+  useEffect(() => {
+    if (!user || !ready || user.mustChangePassword) {
+      setUnreadNotificationCount(0);
+      return undefined;
+    }
+    refreshUnreadNotifications();
+    const interval = window.setInterval(refreshUnreadNotifications, 30000);
+    return () => window.clearInterval(interval);
+  }, [user, ready, refreshUnreadNotifications]);
+  const value = useMemo(() => ({
+    user, setUser, ready, connectionError, unreadNotificationCount, setUnreadNotificationCount,
+    reservationNotificationCount, setReservationNotificationCount, notificationError,
+    refreshUnreadNotifications, retryConnection: () => setRetry((value) => value + 1)
+  }), [user, ready, connectionError, unreadNotificationCount, reservationNotificationCount, notificationError, refreshUnreadNotifications]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
@@ -163,10 +189,10 @@ function TemporaryPasswordPage() {
   </div>;
 }
 
-function Field({ label, type = "text", value, onChange, required, minLength, placeholder, autoComplete }) {
+function Field({ label, type = "text", value, onChange, required, minLength, placeholder, autoComplete, step }) {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const isPassword = type === "password";
-  return <label className="block text-sm font-medium text-slate-700">{label}<span className="relative mt-1.5 block"><input className={`field ${isPassword ? "pr-12" : ""}`} type={isPassword && passwordVisible ? "text" : type} value={value} onChange={(event) => onChange(event.target.value)} required={required} minLength={minLength} placeholder={placeholder} autoComplete={autoComplete || (isPassword ? (label.toLowerCase().includes("new") ? "new-password" : "current-password") : undefined)} />{isPassword && <button type="button" className="absolute inset-y-0 right-3 my-auto grid h-8 w-8 place-items-center rounded text-slate-500 hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600" aria-label={passwordVisible ? "Hide password" : "Show password"} aria-pressed={passwordVisible} onClick={() => setPasswordVisible((visible) => !visible)}>{passwordVisible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}</button>}</span></label>;
+  return <label className="block text-sm font-medium text-slate-700">{label}<span className="relative mt-1.5 block"><input className={`field ${isPassword ? "pr-12" : ""}`} type={isPassword && passwordVisible ? "text" : type} value={value} onChange={(event) => onChange(event.target.value)} required={required} minLength={minLength} placeholder={placeholder} autoComplete={autoComplete || (isPassword ? (label.toLowerCase().includes("new") ? "new-password" : "current-password") : undefined)} step={step} />{isPassword && <button type="button" className="absolute inset-y-0 right-3 my-auto grid h-8 w-8 place-items-center rounded text-slate-500 hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600" aria-label={passwordVisible ? "Hide password" : "Show password"} aria-pressed={passwordVisible} onClick={() => setPasswordVisible((visible) => !visible)}>{passwordVisible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}</button>}</span></label>;
 }
 
 const navigation = [
@@ -181,7 +207,7 @@ const navigation = [
 ];
 
 function Layout({ children }) {
-  const { user, setUser } = useAuth();
+  const { user, setUser, unreadNotificationCount, reservationNotificationCount, notificationError } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [logoutError, setLogoutError] = useState("");
@@ -201,12 +227,14 @@ function Layout({ children }) {
       <div className="mt-9 px-3 text-[10px] font-semibold uppercase tracking-[.2em] text-slate-500">Workspace</div>
       <nav className="mt-2 flex gap-1 overflow-auto md:flex-col">{navigation.filter((item) => item.roles.includes(user.role)).map((item) => {
         const Icon = item.icon; const active = location.pathname === item.to;
-        return <Link key={item.to} to={item.to} className={`flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm ${active ? "bg-blue-600 text-white" : "text-slate-300 hover:bg-white/5"}`}><Icon size={17} />{item.title}</Link>;
+        const badgeCount = item.to === "/notifications" ? unreadNotificationCount : item.to === "/reservations" ? reservationNotificationCount : 0;
+        const hasBadge = badgeCount > 0;
+        return <Link key={item.to} to={item.to} aria-label={hasBadge ? `${item.title}, ${badgeCount} ${item.to === "/reservations" ? "pending or unread" : "unread"}` : item.title} className={`flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm ${active ? "bg-blue-600 text-white" : "text-slate-300 hover:bg-white/5"}`}><Icon size={17} />{item.title}{hasBadge && <span className="ml-auto rounded-full bg-red-500 px-2 py-0.5 text-[10px] font-bold leading-4 text-white">{badgeCount > 99 ? "99+" : badgeCount}</span>}</Link>;
       })}</nav>
       <div className="mt-8 hidden rounded-xl border border-white/10 p-4 text-xs leading-5 text-slate-400 md:block"><ShieldCheck size={17} className="mb-2 text-emerald-400" />Signed-in access is role restricted. Report account or equipment issues to a custodian.</div>
       <div className="mt-5 flex items-center justify-between border-t border-white/10 px-2 pt-4 md:mt-8"><div className="min-w-0"><div className="truncate text-sm font-medium">{user.email}</div><div className="mt-0.5 text-xs capitalize text-slate-400">{user.role.replace("_", " ")}</div></div><button onClick={logout} title="Sign out" className="rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white"><LogOut size={17} /></button></div>
     </aside>
-    <main className="main-panel flex-1 px-5 py-6 sm:px-8 lg:px-10"><div className="mx-auto max-w-7xl">{logoutError && <Notice message={logoutError} error />}{children}</div></main>
+    <main className="main-panel flex-1 px-5 py-6 sm:px-8 lg:px-10"><div className="mx-auto max-w-7xl">{logoutError && <Notice message={logoutError} error />}{notificationError && <Notice message={notificationError} error />}{children}</div></main>
   </div>;
 }
 
@@ -256,10 +284,18 @@ function EquipmentPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
   const [editing, setEditing] = useState(null);
+  const editSectionRef = useRef(null);
   const [qr, setQr] = useState(null);
+  const qrSectionRef = useRef(null);
   const [newItem, setNewItem] = useState({ assetCode: "", name: "", categoryId: "", quantity: "1", location: "", description: "", serialNumber: "" });
   const load = () => api.get("/equipment", { params: { q: query, category: category || undefined, status: status || undefined } }).then(({ data }) => setRows(data.equipment)).catch((e) => { setError(true); setMessage(e.response?.data?.error || "Equipment could not be loaded."); });
   useEffect(() => { load(); api.get("/categories").then(({ data }) => setCategories(data.categories)).catch(() => {}); }, []);
+  useEffect(() => {
+    if (editing) editSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [editing]);
+  useEffect(() => {
+    if (qr) qrSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [qr]);
   async function createItem(event) {
     event.preventDefault(); setError(false);
     try {
@@ -309,8 +345,8 @@ function EquipmentPage() {
     <section className="card p-4 sm:p-5"><div className="grid gap-3 md:grid-cols-[1fr_210px_210px_auto]"><div className="relative min-w-0"><input className="field min-w-0 pr-11" placeholder="Search equipment or asset code" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && load()} /><button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" aria-label="Search equipment" title="Search equipment" onClick={load}><Search size={17} /></button></div><select className="field" value={category} onChange={(e) => { setCategory(e.target.value); }}><option value="">All categories</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select><select className="field" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All statuses</option>{["Available", "Reserved", "Checked Out", "Under Maintenance", "Lost"].map((s) => <option key={s}>{s}</option>)}</select><button className="btn-primary" onClick={load}>Search</button></div>
       <div className="table-scroll mt-5"><table className="w-full min-w-[900px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>{["Equipment", "Asset code", "Category", "Location", "Quantity", "Status", "Action"].map((h) => <th className="px-4 py-3 font-semibold" key={h}>{h}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{rows.map((item) => <tr key={item.id}><td className="px-4 py-4"><div className="flex items-center gap-3">{item.imageUrl && <img src={item.imageUrl} alt="" className="h-10 w-10 rounded-lg object-cover" />}<span><b className="block text-slate-800">{item.name}</b><span className="text-xs text-slate-500">{item.description}</span></span></div></td><td className="px-4 py-4 font-mono text-xs">{item.assetCode}</td><td className="px-4 py-4">{item.category}</td><td className="px-4 py-4">{item.location}</td><td className="px-4 py-4">{item.quantity}</td><td className="px-4 py-4"><span className={`rounded-full px-2.5 py-1 text-xs ${equipmentStatusClass(item.status)}`}>{item.status}</span></td><td className="px-4 py-4"><div className="flex items-center gap-3">{canBorrow(user.role) && item.status === "Available" && <Link to={`/reserve/${item.id}`} className="font-semibold text-blue-700">Reserve</Link>}{canManageInventory(user.role) && <><button className="font-semibold text-blue-700" onClick={() => { setEditing(item.id); setNewItem({ assetCode: item.assetCode, name: item.name, categoryId: String(item.categoryId), quantity: String(item.quantity), location: item.location, description: item.description || "", status: item.status, serialNumber: item.serialNumber || "" }); }}>Edit</button><label className="cursor-pointer font-semibold text-slate-600">Image<input className="hidden" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => uploadImage(item, e.target.files?.[0])} /></label><button className="font-semibold text-slate-600" onClick={() => showQr(item)}>QR</button>{user.role === "administrator" && <button className="font-semibold text-red-600" onClick={() => archiveItem(item)}>Archive</button>}</>}</div></td></tr>)}</tbody></table>{!rows.length && <div className="py-12 text-center text-sm text-slate-500"><Archive className="mx-auto mb-2 text-slate-300" />No matching equipment found.</div>}</div>
     </section>
-    {qr && <section className="card mt-5 flex flex-wrap items-center gap-5 p-5"><img src={qr.image} alt={`QR code for ${qr.name}`} className="h-32 w-32" /><div><h2 className="font-semibold">{qr.name} QR code</h2><p className="mt-1 font-mono text-xs text-slate-500">{rows.find((item) => item.id === qr.id)?.qrCode}</p><button className="mt-3 text-sm font-semibold text-blue-700" onClick={() => setQr(null)}>Close</button></div></section>}
-    {editing && <section className="card mt-5 p-5"><h2 className="font-semibold">Edit equipment</h2><form onSubmit={saveEdit} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><Field label="Asset code" value={newItem.assetCode} onChange={(v) => setNewItem({ ...newItem, assetCode: v })} required /><Field label="Equipment name" value={newItem.name} onChange={(v) => setNewItem({ ...newItem, name: v })} required /><label className="block text-sm font-medium">Category<select className="field mt-1.5" required value={newItem.categoryId} onChange={(e) => setNewItem({ ...newItem, categoryId: e.target.value })}><option value="">Select category</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><Field label="Serial number" value={newItem.serialNumber} onChange={(v) => setNewItem({ ...newItem, serialNumber: v })} /><Field label="Quantity" type="number" value={newItem.quantity} onChange={(v) => setNewItem({ ...newItem, quantity: v })} required /><Field label="Storage location" value={newItem.location} onChange={(v) => setNewItem({ ...newItem, location: v })} required /><Field label="Description" value={newItem.description} onChange={(v) => setNewItem({ ...newItem, description: v })} /><button className="btn-primary">Save changes</button><button type="button" className="btn-secondary" onClick={() => setEditing(null)}>Cancel</button></form></section>}
+    {qr && <section ref={qrSectionRef} className="card mt-5 flex flex-wrap items-center gap-5 p-5"><img src={qr.image} alt={`QR code for ${qr.name}`} className="h-32 w-32" /><div><h2 className="font-semibold">{qr.name} QR code</h2><p className="mt-1 font-mono text-xs text-slate-500">{rows.find((item) => item.id === qr.id)?.qrCode}</p><button className="mt-3 text-sm font-semibold text-blue-700" onClick={() => setQr(null)}>Close</button></div></section>}
+    {editing && <section ref={editSectionRef} className="card mt-5 p-5"><h2 className="font-semibold">Edit equipment</h2><form onSubmit={saveEdit} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><Field label="Asset code" value={newItem.assetCode} onChange={(v) => setNewItem({ ...newItem, assetCode: v })} required /><Field label="Equipment name" value={newItem.name} onChange={(v) => setNewItem({ ...newItem, name: v })} required /><label className="block text-sm font-medium">Category<select className="field mt-1.5" required value={newItem.categoryId} onChange={(e) => setNewItem({ ...newItem, categoryId: e.target.value })}><option value="">Select category</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><Field label="Serial number" value={newItem.serialNumber} onChange={(v) => setNewItem({ ...newItem, serialNumber: v })} /><Field label="Quantity" type="number" value={newItem.quantity} onChange={(v) => setNewItem({ ...newItem, quantity: v })} required /><Field label="Storage location" value={newItem.location} onChange={(v) => setNewItem({ ...newItem, location: v })} required /><Field label="Description" value={newItem.description} onChange={(v) => setNewItem({ ...newItem, description: v })} /><button className="btn-primary">Save changes</button><button type="button" className="btn-secondary" onClick={() => setEditing(null)}>Cancel</button></form></section>}
     {canManageInventory(user.role) && <section className="card mt-5 p-5"><h2 className="font-semibold">Add inventory item</h2><form className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" onSubmit={createItem}><Field label="Asset code" value={newItem.assetCode} onChange={(v) => setNewItem({ ...newItem, assetCode: v })} required /><Field label="Equipment name" value={newItem.name} onChange={(v) => setNewItem({ ...newItem, name: v })} required /><label className="block text-sm font-medium">Category<select className="field mt-1.5" required value={newItem.categoryId} onChange={(e) => setNewItem({ ...newItem, categoryId: e.target.value })}><option value="">Select category</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><Field label="Serial number" value={newItem.serialNumber} onChange={(v) => setNewItem({ ...newItem, serialNumber: v })} /><Field label="Quantity" type="number" value={newItem.quantity} onChange={(v) => setNewItem({ ...newItem, quantity: v })} required /><Field label="Storage location" value={newItem.location} onChange={(v) => setNewItem({ ...newItem, location: v })} required /><Field label="Description" value={newItem.description} onChange={(v) => setNewItem({ ...newItem, description: v })} /><button className="btn-primary sm:col-span-2 lg:col-span-3">Add equipment and generate QR</button></form></section>}
   </>;
 }
@@ -319,9 +355,18 @@ function ReservePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const id = Number(useLocation().pathname.split("/").pop());
+  const [equipment, setEquipment] = useState(null);
+  const [equipmentError, setEquipmentError] = useState("");
   const [form, setForm] = useState({ pickupAt: "", dueAt: "", purpose: "" });
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
+  useEffect(() => {
+    setEquipment(null);
+    setEquipmentError("");
+    api.get(`/equipment/${id}`)
+      .then(({ data }) => setEquipment(data.equipment))
+      .catch((e) => setEquipmentError(e.response?.data?.error || "Equipment details could not be loaded."));
+  }, [id]);
   async function submit(e) {
     e.preventDefault();
     try {
@@ -330,16 +375,23 @@ function ReservePage() {
       setTimeout(() => navigate("/reservations"), 900);
     } catch (e2) { setError(true); setMessage(e2.response?.data?.error || "Reservation failed."); }
   }
-  return <><PageHeading eyebrow="Equipment request" title="Reserve equipment" /><div className="card max-w-2xl p-6"><Notice message={message} error={error} />{user.accountHold && <Notice error message="Resolve your account hold before making a reservation." />}<form onSubmit={submit} className="space-y-4"><Field label="Pickup date and time" type="datetime-local" value={form.pickupAt} onChange={(v) => setForm({ ...form, pickupAt: v })} required /><Field label="Expected return date and time" type="datetime-local" value={form.dueAt} onChange={(v) => setForm({ ...form, dueAt: v })} required /><label className="block text-sm font-medium">Academic purpose<textarea className="field mt-1.5" rows="4" minLength="5" maxLength="500" required value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} placeholder="Describe the class, lab, or academic activity" /></label><button className="btn-primary" disabled={user.accountHold}>Submit reservation</button></form></div></>;
+  return <><PageHeading eyebrow="Equipment request" title="Reserve equipment" /><div className="card max-w-2xl p-6"><Notice message={message} error={error} />{user.accountHold && <Notice error message="Resolve your account hold before making a reservation." />}{equipmentError ? <Notice message={equipmentError} error /> : equipment ? <section className="mb-5 flex flex-wrap items-center gap-4 rounded-xl border border-blue-100 bg-blue-50/60 p-4" aria-label="Equipment being reserved">{equipment.imageUrl && <img src={equipment.imageUrl} alt={equipment.name} className="h-20 w-20 rounded-lg object-cover" />}<div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-blue-700">You are reserving</p><h2 className="mt-1 font-semibold text-slate-900">{equipment.name}</h2><p className="mt-1 text-sm text-slate-600">{equipment.category} · {equipment.assetCode}</p><p className="mt-1 text-sm text-slate-500">{equipment.location} · Quantity: {equipment.quantity}</p></div></section> : <p className="mb-5 text-sm text-slate-500" role="status">Loading equipment details…</p>}<form onSubmit={submit} className="space-y-4"><Field label="Pickup date and time" type="datetime-local" step={60} value={form.pickupAt} onChange={(v) => setForm({ ...form, pickupAt: v })} required /><Field label="Expected return date and time" type="datetime-local" step={60} value={form.dueAt} onChange={(v) => setForm({ ...form, dueAt: v })} required /><label className="block text-sm font-medium">Academic purpose<textarea className="field mt-1.5" rows="4" minLength="5" maxLength="500" required value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} placeholder="Describe the class, lab, or academic activity" /></label><button className="btn-primary" disabled={user.accountHold || !equipment}>Submit reservation</button></form></div></>;
 }
 
 function ReservationsPage() {
-  const { user } = useAuth();
+  const { user, refreshUnreadNotifications } = useAuth();
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
   const load = () => api.get("/reservations").then(({ data }) => setRows(data.reservations)).catch((e) => setMessage(e.response?.data?.error || "Reservations could not be loaded."));
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    if (borrowerRoles.includes(user.role)) {
+      api.post("/notifications/reservations/read")
+        .then(refreshUnreadNotifications)
+        .catch((e) => setMessage(e.response?.data?.error || "Reservation notifications could not be marked as read."));
+    }
+  }, [refreshUnreadNotifications, user.role]);
   async function cancel(id) {
     try {
       await api.post(`/reservations/${id}/cancel`);
@@ -386,13 +438,23 @@ function ReservationsPage() {
 }
 
 function NotificationsPage() {
+  const { setUnreadNotificationCount, refreshUnreadNotifications } = useAuth();
   const [notifications, setNotifications] = useState([]);
   const [error, setError] = useState("");
   useEffect(() => {
-    api.get("/notifications")
-      .then(({ data }) => setNotifications(data.notifications))
-      .catch((e) => setError(e.response?.data?.error || "Notifications could not be loaded."));
-  }, []);
+    async function loadNotifications() {
+      try {
+        await api.post("/notifications/read");
+        const { data } = await api.get("/notifications");
+        setNotifications(data.notifications);
+        setUnreadNotificationCount(0);
+        refreshUnreadNotifications();
+      } catch (e) {
+        setError(e.response?.data?.error || "Notifications could not be loaded.");
+      }
+    }
+    loadNotifications();
+  }, [refreshUnreadNotifications, setUnreadNotificationCount]);
   return <>
     <PageHeading eyebrow="Account updates" title="Notifications" />
     <Notice message={error} error={!!error} />
@@ -419,9 +481,13 @@ function ProfilePage() {
     studentId: user.studentId || "",
     program: user.program || ""
   });
+  const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
   const [message, setMessage] = useState("");
+  const [passwordMessage, setPasswordMessage] = useState("");
   const [error, setError] = useState(false);
+  const [passwordError, setPasswordError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [passwordBusy, setPasswordBusy] = useState(false);
   const isBorrower = borrowerRoles.includes(user.role);
 
   async function saveProfile(event) {
@@ -449,6 +515,31 @@ function ProfilePage() {
     }
   }
 
+  async function changePassword(event) {
+    event.preventDefault();
+    setPasswordMessage("");
+    setPasswordError(false);
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      setPasswordError(true);
+      setPasswordMessage("The new passwords do not match.");
+      return;
+    }
+    setPasswordBusy(true);
+    try {
+      const { data } = await api.post("/auth/change-password", {
+        currentPassword: passwordForm.currentPassword,
+        newPassword: passwordForm.newPassword
+      });
+      setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+      setPasswordMessage(data.message);
+    } catch (e) {
+      setPasswordError(true);
+      setPasswordMessage(e.response?.data?.error || "Password could not be changed.");
+    } finally {
+      setPasswordBusy(false);
+    }
+  }
+
   return <>
     <PageHeading eyebrow="Account settings" title="My profile" />
     <section className="card max-w-2xl p-6">
@@ -467,6 +558,19 @@ function ProfilePage() {
         <button className="btn-primary" disabled={busy}>{busy ? "Saving…" : "Save profile"}</button>
       </form>
     </section>
+    <section className="card mt-5 max-w-2xl p-6">
+      <div className="mb-5">
+        <h2 className="font-semibold">Change password</h2>
+        <p className="mt-1 text-sm text-slate-500">You can update your password whenever you like. Use at least 12 characters.</p>
+      </div>
+      <Notice message={passwordMessage} error={passwordError} />
+      <form className="space-y-4" onSubmit={changePassword}>
+        <Field label="Current password" type="password" autoComplete="current-password" value={passwordForm.currentPassword} onChange={(value) => setPasswordForm({ ...passwordForm, currentPassword: value })} required />
+        <Field label="New password" type="password" minLength={12} autoComplete="new-password" value={passwordForm.newPassword} onChange={(value) => setPasswordForm({ ...passwordForm, newPassword: value })} required />
+        <Field label="Confirm new password" type="password" minLength={12} autoComplete="new-password" value={passwordForm.confirmPassword} onChange={(value) => setPasswordForm({ ...passwordForm, confirmPassword: value })} required />
+        <button className="btn-primary" disabled={passwordBusy}>{passwordBusy ? "Updating…" : "Change password"}</button>
+      </form>
+    </section>
   </>;
 }
 
@@ -482,38 +586,83 @@ function Scanner({ onScan }) {
 function DeskPage() {
   const [qrCode, setQrCode] = useState("");
   const [reservationCode, setReservationCode] = useState("");
+  const [activeLoans, setActiveLoans] = useState([]);
+  const [loanSearch, setLoanSearch] = useState("");
+  const [selectedLoan, setSelectedLoan] = useState(null);
   const [condition, setCondition] = useState("Good");
   const [notes, setNotes] = useState("");
   const [photo, setPhoto] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
   const [receiptId, setReceiptId] = useState(null);
+  const [scannerCycle, setScannerCycle] = useState(0);
+  const [loanError, setLoanError] = useState("");
+  const returnSectionRef = useRef(null);
+  const filteredLoans = activeLoans.filter((loan) => {
+    const query = loanSearch.trim().toLowerCase();
+    return !query || [loan.equipmentName, loan.assetCode, loan.borrowerName, loan.borrowerEmail]
+      .some((value) => value?.toLowerCase().includes(query));
+  });
   const handleScan = useCallback((value) => setQrCode(value), []);
+  const loadActiveLoans = useCallback(async () => {
+    try {
+      const { data } = await api.get("/active-loans");
+      setActiveLoans(data.loans);
+      setLoanError("");
+    } catch (e) {
+      setLoanError(e.response?.data?.error || "Active loans could not be loaded.");
+    }
+  }, []);
+  useEffect(() => { loadActiveLoans(); }, [loadActiveLoans]);
   async function checkout() {
     try {
       const { data } = await api.post("/checkout", { qrCode, reservationCode });
       setMessage(`Checkout recorded for ${data.borrowerEmail}; due ${new Date(data.dueAt).toLocaleString()}.${data.notificationWarning ? ` ${data.notificationWarning}` : ""}`);
-      setReceiptId(data.transactionId); setError(false);
+      setReceiptId(data.transactionId);
+      setQrCode("");
+      setReservationCode("");
+      setError(false);
+      setScannerCycle((cycle) => cycle + 1);
+      loadActiveLoans();
     } catch (e) {
       const details = e.response?.data?.details;
       const detailMessage = Array.isArray(details)
         ? details.map((detail) => `${detail.field}: ${detail.message}`).join(" ")
         : "";
       setError(true);
+      setScannerCycle((cycle) => cycle + 1);
       setMessage(detailMessage
         ? `${e.response?.data?.error || "Checkout failed."} ${detailMessage}`
         : e.response?.data?.error || "Checkout failed.");
     }
   }
   async function returnItem() {
-    if (!window.confirm("Confirm the borrower has physically returned this equipment and you have inspected its condition?")) return;
+    if (!selectedLoan) return;
+    if (!window.confirm(`Confirm ${selectedLoan.borrowerName || selectedLoan.borrowerEmail} physically returned ${selectedLoan.equipmentName} and you inspected its condition?`)) return;
     try {
-      const { data } = await api.post("/return", { qrCode, condition, notes, photo });
+      const { data } = await api.post("/return", { transactionId: String(selectedLoan.id), qrCode, condition, notes, photo });
       setMessage(`Return received and recorded for the borrower and staff. ${data.accountHold ? "Account hold placed for staff review." : "Item cleared."}${data.notificationWarning ? ` ${data.notificationWarning}` : ""}`);
-      setError(false); setNotes(""); setPhoto("");
+      setError(false);
+      setNotes("");
+      setPhoto("");
+      setQrCode("");
+      setCondition("Good");
+      setSelectedLoan(null);
+      setScannerCycle((cycle) => cycle + 1);
+      loadActiveLoans();
     } catch (e) {
-      setError(true); setMessage(e.response?.data?.error || "Return failed.");
+      setError(true);
+      setScannerCycle((cycle) => cycle + 1);
+      setMessage(e.response?.data?.error || "Return failed.");
     }
+  }
+  function selectLoanForReturn(loan) {
+    setSelectedLoan(loan);
+    setQrCode("");
+    setCondition("Good");
+    setNotes("");
+    setPhoto("");
+    returnSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
   async function selectPhoto(file) { if (!file) return; if (file.size > 5 * 1024 * 1024) { setError(true); setMessage("Photo must be no larger than 5 MB."); return; } const reader = new FileReader(); reader.onload = () => setPhoto(String(reader.result)); reader.readAsDataURL(file); }
   return <>
@@ -524,7 +673,7 @@ function DeskPage() {
       <section className="card p-5">
         <div className="flex items-center gap-2 font-semibold"><QrCode size={18} className="text-blue-700" /> Scan equipment QR code</div>
         <p className="mt-2 text-sm text-slate-500">Allow camera access or enter the QR value manually.</p>
-        <div className="mt-4"><Scanner onScan={handleScan} /></div>
+        <div className="mt-4"><Scanner key={scannerCycle} onScan={handleScan} /></div>
         <Field label="Equipment QR value" value={qrCode} onChange={setQrCode} required />
       </section>
       <div className="space-y-5">
@@ -537,15 +686,43 @@ function DeskPage() {
           </div>
         </section>
         <section className="card p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold">Items currently checked out</h2>
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{activeLoans.length} active {activeLoans.length === 1 ? "loan" : "loans"}</span>
+          </div>
+          <p className="mt-1 text-sm text-slate-500">Search by borrower, equipment, or asset code, then inspect each return independently.</p>
+          <Notice message={loanError} error={!!loanError} />
+          <input className="field mt-3" type="search" value={loanSearch} onChange={(event) => setLoanSearch(event.target.value)} placeholder="Search active loans" aria-label="Search checked-out items by borrower, equipment, or asset code" />
+          <div className="mt-3 max-h-80 space-y-3 overflow-y-auto">
+            {filteredLoans.map((loan) => {
+              const isOverdue = new Date(loan.dueAt).getTime() <= Date.now() - 15 * 60 * 1000;
+              return <article key={loan.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
+                <div className="min-w-0">
+                  <h3 className="font-medium text-slate-900">{loan.equipmentName} <span className="font-mono text-xs text-slate-500">{loan.assetCode}</span></h3>
+                  <p className="mt-1 text-sm text-slate-600">{loan.borrowerName || loan.borrowerEmail}</p>
+                  {loan.borrowerName && <p className="text-xs text-slate-500">{loan.borrowerEmail}</p>}
+                  <p className={`mt-1 text-xs ${isOverdue ? "font-semibold text-red-700" : "text-slate-500"}`}>{isOverdue ? "Overdue · " : ""}Due {new Date(loan.dueAt).toLocaleString()}</p>
+                </div>
+                <button type="button" className="btn-secondary text-sm" onClick={() => selectLoanForReturn(loan)}>Inspect return</button>
+              </article>;
+            })}
+            {!activeLoans.length && !loanError && <p className="py-4 text-sm text-slate-500">No equipment is currently checked out.</p>}
+            {activeLoans.length > 0 && !filteredLoans.length && <p className="py-4 text-sm text-slate-500">No active loans match that search.</p>}
+          </div>
+        </section>
+        <section ref={returnSectionRef} className="card p-5">
           <h2 className="font-semibold">Inspect and confirm return</h2>
-          <p className="mt-1 text-sm text-slate-500">Only use this after the borrower physically returns the item. Inspect its condition first; both accounts will be notified.</p>
+          <p className="mt-1 text-sm text-slate-500">Select the active loan above, scan the returned item’s QR code, and inspect its condition. Other borrowers’ active loans are unaffected.</p>
+          {selectedLoan && <div className="mt-3 rounded-lg bg-blue-50 p-3 text-sm"><span className="font-semibold">Selected return:</span> {selectedLoan.equipmentName} ({selectedLoan.assetCode}) from {selectedLoan.borrowerName || selectedLoan.borrowerEmail}</div>}
           <div className="mt-4 space-y-3">
+            <Field label="Returned equipment QR value or asset code" value={qrCode} onChange={setQrCode} required />
+            <p className="text-xs text-slate-500">Scan the equipment QR code, or enter its printed asset code (for example, DEMO-AV-001).</p>
             <label className="block text-sm font-medium">Condition<select className="field mt-1.5" value={condition} onChange={(e) => setCondition(e.target.value)}><option>Good</option><option>Damaged</option><option>Missing Parts</option></select></label>
             {condition !== "Good" && <>
               <label className="block text-sm font-medium">Incident notes<textarea className="field mt-1.5" rows="3" required value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
               <label className="block text-sm font-medium">Incident photo (required)<input className="field mt-1.5" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => selectPhoto(e.target.files?.[0])} /></label>
             </>}
-            <button className="btn-secondary inline-flex items-center gap-2" onClick={returnItem}><Check size={16} /> Confirm item returned</button>
+            <button type="button" className="btn-secondary inline-flex items-center gap-2" onClick={returnItem} disabled={!selectedLoan || !qrCode}><Check size={16} /> Confirm item returned</button>
           </div>
         </section>
       </div>

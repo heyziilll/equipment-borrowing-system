@@ -217,6 +217,26 @@ router.post("/auth/change-temporary-password", ...passwordUpdateAllowed, async (
     res.json({ message: "Password updated. You can now use your account." });
 });
 
+router.post("/auth/change-password", ...authRequired, async (req, res) => {
+    const input = parse(z.object({
+        currentPassword: z.string().min(1).max(128),
+        newPassword: passwordSchema
+    }).strict(), req.body);
+    const [rows] = await db.execute("SELECT password_hash FROM users WHERE id = ?", [req.user.id]);
+    if (!await bcrypt.compare(input.currentPassword, rows[0].password_hash)) {
+        return res.status(400).json({ error: "The current password is incorrect." });
+    }
+    if (await bcrypt.compare(input.newPassword, rows[0].password_hash)) {
+        return res.status(400).json({ error: "Choose a new password different from your current password." });
+    }
+    await db.execute(
+        "UPDATE users SET password_hash = ? WHERE id = ?",
+        [await bcrypt.hash(input.newPassword, 12), req.user.id]
+    );
+    await audit(req, "auth.password_changed", "user", req.user.id);
+    res.json({ message: "Password changed successfully." });
+});
+
 router.post("/auth/logout", (req, res) => {
     res.clearCookie("ebs_token", {
         httpOnly: true,
@@ -530,6 +550,40 @@ router.get("/notifications", ...authRequired, async (req, res) => {
     res.json({ notifications: rows });
 });
 
+router.get("/notifications/unread-count", ...authRequired, async (req, res) => {
+    const [rows] = await db.execute(
+        `SELECT COUNT(*) AS count,
+                SUM(type LIKE 'reservation_%') AS reservationCount
+         FROM notifications WHERE user_id = ? AND read_at IS NULL`,
+        [req.user.id]
+    );
+    let reservationCount = Number(rows[0].reservationCount || 0);
+    if (staffRoles.includes(req.user.role)) {
+        const [pending] = await db.execute(
+            "SELECT COUNT(*) AS count FROM reservations WHERE status = 'pending'",
+        );
+        reservationCount = Number(pending[0].count);
+    }
+    res.json({ unreadCount: Number(rows[0].count), reservationCount });
+});
+
+router.post("/notifications/read", ...authRequired, async (req, res) => {
+    await db.execute(
+        "UPDATE notifications SET read_at = NOW() WHERE user_id = ? AND read_at IS NULL",
+        [req.user.id]
+    );
+    res.json({ message: "Notifications marked as read." });
+});
+
+router.post("/notifications/reservations/read", ...authRequired, async (req, res) => {
+    await db.execute(
+        `UPDATE notifications SET read_at = NOW()
+         WHERE user_id = ? AND read_at IS NULL AND type LIKE 'reservation_%'`,
+        [req.user.id]
+    );
+    res.json({ message: "Reservation notifications marked as read." });
+});
+
 router.get("/equipment", ...authRequired, async (req, res) => {
     const query = parse(z.object({
         q: z.string().trim().max(100).optional(),
@@ -568,6 +622,22 @@ router.get("/equipment", ...authRequired, async (req, res) => {
     );
     const [count] = await db.execute(`SELECT COUNT(*) AS total FROM equipment e WHERE ${where}`, params);
     res.json({ equipment: rows, pagination: { page: query.page, limit: query.limit, total: count[0].total } });
+});
+
+router.get("/equipment/:id", ...authRequired, async (req, res) => {
+    const id = parse(z.coerce.number().int().positive(), req.params.id);
+    const [rows] = await db.execute(
+        `SELECT e.id, e.asset_code AS assetCode, e.name, e.description, e.serial_number AS serialNumber,
+                CASE WHEN e.image_data IS NULL THEN NULL
+                  ELSE CONCAT('/api/equipment/', e.id, '/image') END AS imageUrl,
+                e.quantity, e.location, e.status,
+                c.id AS categoryId, c.name AS category
+         FROM equipment e JOIN categories c ON c.id = e.category_id
+         WHERE e.id = ? AND e.archived_at IS NULL`,
+        [id]
+    );
+    if (!rows.length) return res.status(404).json({ error: "Equipment not found." });
+    res.json({ equipment: rows[0] });
 });
 
 const equipmentInput = z.object({
@@ -980,6 +1050,20 @@ router.post("/reservations/:id/cancel", ...authRequired, async (req, res) => {
     res.json({ message: "Reservation cancelled." });
 });
 
+router.get("/active-loans", ...staffOnly, async (req, res) => {
+    const [rows] = await db.execute(
+        `SELECT bt.id, bt.borrower_id AS borrowerId, bt.due_at AS dueAt, bt.status,
+                u.full_name AS borrowerName, u.email AS borrowerEmail,
+                e.name AS equipmentName, e.asset_code AS assetCode, e.qr_code AS qrCode
+         FROM borrow_transactions bt
+         JOIN users u ON u.id = bt.borrower_id
+         JOIN equipment e ON e.id = bt.equipment_id
+         WHERE bt.status IN ('active', 'overdue')
+         ORDER BY bt.due_at, e.name`
+    );
+    res.json({ loans: rows });
+});
+
 router.post("/checkout", ...staffOnly, async (req, res) => {
     const input = parse(z.object({
         qrCode: z.string().trim().min(3).max(200),
@@ -1104,6 +1188,7 @@ router.get("/receipts/:id/pdf", ...authRequired, async (req, res) => {
 
 router.post("/return", ...staffOnly, async (req, res) => {
     const input = parse(z.object({
+        transactionId: z.string().regex(/^\d+$/),
         qrCode: z.string().trim().min(3).max(200),
         condition: z.enum(["Good", "Damaged", "Missing Parts"]),
         notes: z.string().trim().max(4000).optional(),
@@ -1129,12 +1214,13 @@ router.post("/return", ...staffOnly, async (req, res) => {
             `SELECT bt.id, bt.equipment_id, bt.borrower_id, e.id AS item_id, u.email
              FROM borrow_transactions bt JOIN equipment e ON e.id = bt.equipment_id
              JOIN users u ON u.id = bt.borrower_id
-             WHERE e.qr_code = ? AND bt.status IN ('active','overdue') FOR UPDATE`,
-            [input.qrCode]
+             WHERE bt.id = ? AND (e.qr_code = ? OR e.asset_code = ?)
+               AND bt.status IN ('active','overdue') FOR UPDATE`,
+            [input.transactionId, input.qrCode, input.qrCode]
         );
-        if (rows.length !== 1) {
+        if (!rows.length) {
             await connection.rollback();
-            return res.status(409).json({ error: "No single active loan matches this QR code." });
+            return res.status(409).json({ error: "The selected loan is no longer active, or the QR/asset code does not match its equipment." });
         }
         const loan = rows[0];
         const [returned] = await connection.execute(

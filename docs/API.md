@@ -20,18 +20,20 @@ Base path: `/api`. JSON request bodies use `Content-Type: application/json`, exc
 | POST | `/auth/logout` | Public | Clears the authentication cookie |
 | GET | `/auth/me` | Authenticated | Current account and role |
 | PATCH | `/auth/profile` | Authenticated | `{ fullName, studentId?, program? }`; updates own profile, never role or email |
+| POST | `/auth/change-password` | Authenticated | `{ currentPassword, newPassword }`; changes own password at any time after required temporary-password setup |
 | POST | `/auth/verify-email` | Public | `{ token }` |
 | POST | `/auth/forgot-password` | Public, rate-limited | `{ email }`; always returns a non-enumerating response |
 | POST | `/auth/reset-password` | Public | `{ token, password }` |
 | POST | `/auth/change-temporary-password` | Authenticated temporary-password session | `{ currentPassword, newPassword }`; unlocks the account after the required first-sign-in change |
 
-The administrator can invite user roles using `POST /users` (borrower invites include `fullName`). Custodian invitations return a one-time temporary password, mark the administrator-created account verified, and require a password change on first sign-in. Use `POST /auth/change-temporary-password` to change it; while the change is required, other authenticated operations are blocked. The administrator can update a user's full name using `PATCH /users/:id/name` with `{ fullName }`, manually approve pending student/faculty borrowers using `POST /users/:id/approve-borrower`, resend an unverified user's password setup and verification links using `POST /users/:id/resend-invitation` (or generate a new temporary password for a custodian), resend verification using `POST /users/:id/resend-verification`, and deactivate/reactivate accounts using `PATCH /users/:id/status`. Passwords are stored as hashes and are never retrievable after issuance. Manual approval is an administrator attestation, not proof of mailbox ownership.
+The administrator can invite user roles using `POST /users` (borrower invites include `fullName`). Custodian invitations return a one-time temporary password, mark the administrator-created account verified, and require a password change on first sign-in. Use `POST /auth/change-temporary-password` to change it; while the change is required, other authenticated operations are blocked. After setup, every role can change their own password at any time with `POST /auth/change-password`; the current password is required. Every role can update their own profile at `PATCH /auth/profile`, while email changes remain administrator-managed. The administrator can update a user's full name using `PATCH /users/:id/name` with `{ fullName }`, manually approve pending student/faculty borrowers using `POST /users/:id/approve-borrower`, resend an unverified user's password setup and verification links using `POST /users/:id/resend-invitation` (or generate a new temporary password for a custodian), resend verification using `POST /users/:id/resend-verification`, and deactivate/reactivate accounts using `PATCH /users/:id/status`. Passwords are stored as hashes and are never retrievable after issuance. Manual approval is an administrator attestation, not proof of mailbox ownership.
 
 ## Inventory
 
 | Method | Path | Access | Description |
 |---|---|---|---|
 | GET | `/equipment?q=&category=&status=&page=&limit=` | Authenticated | Search/filter/paginate active items |
+| GET | `/equipment/:id` | Authenticated | Get details for one active equipment item |
 | POST | `/equipment` | Custodian, administrator | Create an item; returns generated QR value and image data URL |
 | PUT | `/equipment/:id` | Custodian, administrator | Update provided inventory fields |
 | DELETE | `/equipment/:id` | Administrator | Archives rather than physically deletes |
@@ -64,9 +66,10 @@ Create payload:
 | POST | `/reservations/:id/approve` | Custodian, administrator | Approve a pending request when equipment capacity is available |
 | POST | `/reservations/:id/reject` | Custodian, administrator | Decline a pending request using `{ reason }`; the reason is shared with the borrower |
 | POST | `/reservations/:id/cancel` | Owner or staff | Cancel pending/approved reservation |
+| GET | `/active-loans` | Custodian, administrator | List each active/overdue loan separately so staff can select the correct borrower and equipment for return |
 | POST | `/checkout` | Custodian, administrator | `{ qrCode, reservationCode }`; only an approved reservation can be checked out. Staff call this after the borrower physically collects the item; records the handover and notifies the borrower and processing staff member. Returns transaction ID, borrower, and due date |
 | GET | `/receipts/:id/pdf` | Transaction borrower or staff | Download checkout receipt |
-| POST | `/return` | Custodian, administrator | `{ qrCode, condition, notes?, photo? }`; staff call this only after physically receiving and inspecting an active loan. Records the return and notifies the borrower and processing staff member; non-good condition requires notes and a base64 data URL image (max 5 MiB) |
+| POST | `/return` | Custodian, administrator | `{ transactionId, qrCode, condition, notes?, photo? }`; staff select a specific active loan and confirm its equipment QR value or printed asset code after physically receiving and inspecting it. Records that loan's return and notifies the borrower and processing staff member; non-good condition requires notes and a base64 data URL image (max 5 MiB) |
 | GET | `/damage-reports/:id/photo` | Custodian, administrator | Download protected incident photo |
 | GET | `/damage-reports?status=open` | Custodian, administrator | Review incident reports, optionally filtered by status |
 | PUT | `/damage-reports/:id/resolve` | Administrator | Resolve report and clear holds when no other open issues/overdues remain |
@@ -79,6 +82,9 @@ Create payload:
 | GET | `/reports/:type/csv` | Custodian, administrator | CSV export; `type` is `usage`, `damage`, `overdue`, or `inventory` |
 | GET | `/reports/:type/pdf` | Custodian, administrator | PDF export for the same report types |
 | GET | `/notifications` | Authenticated | Current user’s reminder history |
+| GET | `/notifications/unread-count` | Authenticated | Unread notification count and reservation badge count (unread reservation alerts for borrowers; pending requests for staff) |
+| POST | `/notifications/read` | Authenticated | Marks the current user’s unread notifications as read |
+| POST | `/notifications/reservations/read` | Authenticated | Marks the current user’s unread reservation notifications as read |
 | GET | `/health` | Public | API and MySQL health |
 
 Error responses use `{ "error": "..." }`; validation responses also include a `details` array. Common status codes: 400 invalid input, 401 missing/invalid login, 403 role/account restriction, 404 missing route/resource, 409 conflict/duplicate, 429 rate limit, and 500 unexpected server error.
