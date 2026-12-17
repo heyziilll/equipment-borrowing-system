@@ -13,6 +13,7 @@ import "./style.css";
 
 const AuthContext = createContext(null);
 const useAuth = () => useContext(AuthContext);
+const borrowerEmailDomains = { student: "my.cspc.edu.ph", faculty: "edu.ph" };
 
 function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -84,6 +85,7 @@ function AuthPage({ mode }) {
   const [developmentLink, setDevelopmentLink] = useState("");
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [loginType, setLoginType] = useState("student");
   const [form, setForm] = useState({ role: "student", email: "", password: "", fullName: "", studentId: "", program: "" });
   const title = mode === "register" ? "Create borrower account" : mode === "forgot" ? "Reset your password" : "Welcome back";
   async function submit(event) {
@@ -95,7 +97,7 @@ function AuthPage({ mode }) {
         ? { ...form, program: form.role === "student" ? form.program : undefined }
         : mode === "forgot"
           ? { email: form.email }
-          : { email: form.email, password: form.password };
+          : { email: form.email, password: form.password, accountType: loginType };
       const { data } = await api.post(`/auth/${endpoint}`, payload);
       if (mode === "login") {
         setUser(data.user);
@@ -123,10 +125,14 @@ function AuthPage({ mode }) {
       <section className="grid place-items-center bg-[#f4f6fa] p-5 sm:p-10">
         <div className="card w-full max-w-md p-7 sm:p-9">
           <Link to="/login" className="flex items-center gap-2 text-sm font-semibold text-blue-700 lg:hidden"><Boxes size={19} /> EBS Campus</Link>
-          <h2 className="mt-6 text-2xl font-semibold text-slate-900">{title}</h2><p className="mt-2 text-sm text-slate-500">{mode === "register" ? "Use your institutional details to get started." : mode === "forgot" ? "We’ll send a secure reset link if your account exists." : "Sign in with your verified institutional account."}</p>
+          <h2 className="mt-6 text-2xl font-semibold text-slate-900">{title}</h2><p className="mt-2 text-sm text-slate-500">{mode === "register" ? "Use your institutional details to get started." : mode === "forgot" ? "We’ll send a secure reset link if your account exists." : loginType === "staff" ? "Sign in with your staff account." : `Sign in with your ${loginType} account.`}</p>
           <form className="mt-7 space-y-4" onSubmit={submit}>
+            {mode === "login" && (loginType === "staff"
+              ? <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"><span className="font-medium text-slate-700">Staff sign in</span><button type="button" className="font-medium text-blue-700" onClick={() => setLoginType("student")}>Student or faculty?</button></div>
+              : <div><div role="group" aria-label="Choose account type" className="grid grid-cols-2 gap-2">{["student", "faculty"].map((type) => <button key={type} type="button" aria-pressed={loginType === type} className={`rounded-lg px-4 py-2 text-sm font-medium capitalize ${loginType === type ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`} onClick={() => setLoginType(type)}>{type}</button>)}</div><button type="button" className="mt-2 text-sm font-medium text-blue-700" onClick={() => setLoginType("staff")}>Staff? Sign in here</button></div>)}
             {mode === "register" && <><label className="block text-sm font-medium text-slate-700">Borrower type<select className="field mt-1.5" value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value, studentId: "", program: "" })}><option value="student">Student</option><option value="faculty">Faculty / Instructor</option></select></label><Field label="Full name" value={form.fullName} onChange={(v) => setForm({ ...form, fullName: v })} placeholder="Ex. Juan Dela Cruz" autoComplete="name" required /><Field label="ID Number" value={form.studentId} onChange={(v) => setForm({ ...form, studentId: v })} required />{form.role === "student" && <Field label="Program of study" value={form.program} onChange={(v) => setForm({ ...form, program: v })} placeholder="Ex. BSIT" required />}</>}
-            <Field label="Institutional email" type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} placeholder={mode === "register" ? form.role === "faculty" ? "Ex. instructor@my.cspc.edu.ph" : "Ex. student@my.cspc.edu.ph" : "Enter your institutional email"} required />
+            <Field label="Institutional email" type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} placeholder={mode === "register" ? `name@${borrowerEmailDomains[form.role]}` : mode === "login" && loginType !== "staff" ? `name@${borrowerEmailDomains[loginType]}` : mode === "login" ? "Enter your staff email" : "Enter your institutional email"} required />
+            {mode === "register" && <p className="text-xs leading-5 text-slate-500">{form.role === "faculty" ? "Faculty emails must end with" : "Student emails must end with"} @{borrowerEmailDomains[form.role]}.</p>}
             {mode !== "forgot" && <Field label="Password" type="password" minLength={mode === "register" ? 12 : undefined} value={form.password} onChange={(v) => setForm({ ...form, password: v })} placeholder={mode === "register" ? "At least 12 characters" : "Enter your password"} required />}
             {mode === "register" && <p className="text-xs leading-5 text-slate-500">Passwords must be at least 12 characters. All borrowers provide an ID Number; students also provide their program.</p>}
             <Notice message={message} error={error} />
@@ -375,7 +381,7 @@ function ReservePage() {
       setTimeout(() => navigate("/reservations"), 900);
     } catch (e2) { setError(true); setMessage(e2.response?.data?.error || "Reservation failed."); }
   }
-  return <><PageHeading eyebrow="Equipment request" title="Reserve equipment" /><div className="card max-w-2xl p-6"><Notice message={message} error={error} />{user.accountHold && <Notice error message="Resolve your account hold before making a reservation." />}{equipmentError ? <Notice message={equipmentError} error /> : equipment ? <section className="mb-5 flex flex-wrap items-center gap-4 rounded-xl border border-blue-100 bg-blue-50/60 p-4" aria-label="Equipment being reserved">{equipment.imageUrl && <img src={equipment.imageUrl} alt={equipment.name} className="h-20 w-20 rounded-lg object-cover" />}<div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-blue-700">You are reserving</p><h2 className="mt-1 font-semibold text-slate-900">{equipment.name}</h2><p className="mt-1 text-sm text-slate-600">{equipment.category} · {equipment.assetCode}</p><p className="mt-1 text-sm text-slate-500">{equipment.location} · Quantity: {equipment.quantity}</p></div></section> : <p className="mb-5 text-sm text-slate-500" role="status">Loading equipment details…</p>}<form onSubmit={submit} className="space-y-4"><Field label="Pickup date and time" type="datetime-local" step={60} value={form.pickupAt} onChange={(v) => setForm({ ...form, pickupAt: v })} required /><Field label="Expected return date and time" type="datetime-local" step={60} value={form.dueAt} onChange={(v) => setForm({ ...form, dueAt: v })} required /><label className="block text-sm font-medium">Academic purpose<textarea className="field mt-1.5" rows="4" minLength="5" maxLength="500" required value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} placeholder="Describe the class, lab, or academic activity" /></label><button className="btn-primary" disabled={user.accountHold || !equipment}>Submit reservation</button></form></div></>;
+  return <><PageHeading eyebrow="Equipment request" title="Reserve equipment" /><div className="card max-w-2xl p-6"><Notice message={message} error={error} />{user.accountHold && <Notice error message="Resolve your account hold before making a reservation." />}{equipmentError ? <Notice message={equipmentError} error /> : equipment ? <section className="mb-5 flex flex-wrap items-center gap-4 rounded-xl border border-blue-100 bg-blue-50/60 p-4" aria-label="Equipment being reserved">{equipment.imageUrl && <img src={equipment.imageUrl} alt={equipment.name} className="h-20 w-20 rounded-lg object-cover" />}<div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-blue-700">You are reserving</p><h2 className="mt-1 font-semibold text-slate-900">{equipment.name}</h2><p className="mt-1 text-sm text-slate-600">{equipment.category} · {equipment.assetCode}</p><p className="mt-1 text-sm text-slate-500">{equipment.location} · Quantity: {equipment.quantity}</p></div></section> : <p className="mb-5 text-sm text-slate-500" role="status">Loading equipment details…</p>}<form onSubmit={submit} className="space-y-4"><p className="text-sm text-slate-600">Pickup and return times must be Monday through Saturday, 7:30 AM–5:30 PM campus time.</p><Field label="Pickup date and time" type="datetime-local" step={60} value={form.pickupAt} onChange={(v) => setForm({ ...form, pickupAt: v })} required /><Field label="Expected return date and time" type="datetime-local" step={60} value={form.dueAt} onChange={(v) => setForm({ ...form, dueAt: v })} required /><label className="block text-sm font-medium">Academic purpose<textarea className="field mt-1.5" rows="4" minLength="5" maxLength="500" required value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} placeholder="Describe the class, lab, or academic activity" /></label><button className="btn-primary" disabled={user.accountHold || !equipment}>Submit reservation</button></form></div></>;
 }
 
 function ReservationsPage() {
@@ -429,11 +435,39 @@ function ReservationsPage() {
     rejected: "Declined",
     overdue: "Overdue"
   };
+  const staffView = canManageInventory(user.role);
+  const showActionColumn = rows.some((r) => ["approved", "pending"].includes(r.status));
+  const tableMinWidth = staffView ? "min-w-[900px]" : showActionColumn ? "min-w-[800px]" : "min-w-[700px]";
   return <>
-    <PageHeading eyebrow={canManageInventory(user.role) ? "Equipment activity" : "Your activity"} title="Reservations" />
-    {canManageInventory(user.role) && <p className="mb-4 text-sm text-slate-600">Review pending borrower requests below. Approve or decline them with a reason. Approval reserves the item; when the borrower physically collects it, record the handover in Checkout &amp; return. When they bring it back, inspect it and record the return there.</p>}
+    <PageHeading eyebrow={staffView ? "Equipment activity" : "Your activity"} title="Reservations" />
+    {staffView && <p className="mb-4 text-sm text-slate-600">Review pending borrower requests below. Approve or decline them with a reason. Approval reserves the item; when the borrower physically collects it, record the handover in Checkout &amp; return. When they bring it back, inspect it and record the return there.</p>}
     {message && <Notice message={message} error={error} />}
-    <section className="card table-scroll p-5"><table className="w-full min-w-[900px] text-left text-sm"><thead className="text-xs uppercase text-slate-500"><tr>{["Equipment", "Pickup", "Return due", "Purpose", "Status", "Borrower", "Actions"].map((x) => <th className="px-3 py-3" key={x}>{x}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{rows.map((r) => <tr key={r.id}><td className="px-3 py-4 font-medium">{r.equipmentName}<span className="block text-xs text-slate-500">{r.assetCode}</span><span className="mt-1 block font-mono text-[10px] text-slate-400">Code: {r.reservationCode}</span></td><td className="px-3 py-4">{new Date(r.pickupAt).toLocaleString()}</td><td className="px-3 py-4">{new Date(r.dueAt).toLocaleString()}</td><td className="px-3 py-4">{r.purpose}</td><td className="px-3 py-4"><span className={`rounded-full px-2.5 py-1 text-xs ${r.status === "pending" ? "bg-amber-50 text-amber-800" : r.status === "approved" ? "bg-emerald-50 text-emerald-800" : r.status === "rejected" || r.status === "cancelled" ? "bg-red-50 text-red-800" : "bg-slate-100 text-slate-700"}`}>{statusLabels[r.status] || r.status.replace("_", " ")}</span></td><td className="px-3 py-4">{canManageInventory(user.role) ? <>{r.borrowerName || "Borrower"}<span className="block text-xs text-slate-500">{r.borrowerEmail}</span></> : ""}</td><td className="px-3 py-4"><div className="flex items-center gap-3">{canManageInventory(user.role) && r.status === "pending" && <><button className="font-semibold text-emerald-700" onClick={() => decide(r.id, "approve")}>Approve</button><button className="font-semibold text-red-600" onClick={() => decide(r.id, "reject")}>Decline</button></>}{["approved", "pending"].includes(r.status) && <button className="font-medium text-slate-600" onClick={() => cancel(r.id)}>Cancel</button>}</div></td></tr>)}</tbody></table>{!rows.length && <p className="py-10 text-center text-sm text-slate-500">No reservation history yet.</p>}</section>
+    <section className="card table-scroll p-5">
+      <table className={`w-full ${tableMinWidth} text-left text-sm`}>
+        <thead className="text-xs uppercase text-slate-500">
+          <tr>
+            {["Equipment", "Pickup", "Return due", "Purpose", "Status", ...(staffView ? ["Borrower"] : []), ...(showActionColumn ? ["Actions"] : [])].map((column) => <th className="px-3 py-3" key={column}>{column}</th>)}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {rows.map((r) => <tr key={r.id}>
+            <td className="px-3 py-4 font-medium">{r.equipmentName}<span className="block text-xs text-slate-500">{r.assetCode}</span><span className="mt-1 block font-mono text-[10px] text-slate-400">Code: {r.reservationCode}</span></td>
+            <td className="px-3 py-4">{new Date(r.pickupAt).toLocaleString()}</td>
+            <td className="px-3 py-4">{new Date(r.dueAt).toLocaleString()}</td>
+            <td className="px-3 py-4">{r.purpose}</td>
+            <td className="px-3 py-4"><span className={`rounded-full px-2.5 py-1 text-xs ${r.status === "pending" ? "bg-amber-50 text-amber-800" : r.status === "approved" ? "bg-emerald-50 text-emerald-800" : r.status === "rejected" || r.status === "cancelled" ? "bg-red-50 text-red-800" : "bg-slate-100 text-slate-700"}`}>{statusLabels[r.status] || r.status.replace("_", " ")}</span></td>
+            {staffView && <td className="px-3 py-4">{r.borrowerName || "Borrower"}<span className="block text-xs text-slate-500">{r.borrowerEmail}</span></td>}
+            {showActionColumn && <td className="px-3 py-4">
+              <div className="flex items-center gap-3">
+                {staffView && r.status === "pending" && <><button className="font-semibold text-emerald-700" onClick={() => decide(r.id, "approve")}>Approve</button><button className="font-semibold text-red-600" onClick={() => decide(r.id, "reject")}>Decline</button></>}
+                {["approved", "pending"].includes(r.status) && <button className="font-medium text-slate-600" onClick={() => cancel(r.id)}>Cancel</button>}
+              </div>
+            </td>}
+          </tr>)}
+        </tbody>
+      </table>
+      {!rows.length && <p className="py-10 text-center text-sm text-slate-500">No reservation history yet.</p>}
+    </section>
   </>;
 }
 
@@ -863,7 +897,8 @@ function AdminPage() {
         <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={invite}>
           <label className="block text-sm font-medium">Role<select className="field mt-1.5" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>{["student", "faculty", "custodian", "administrator"].map((role) => <option key={role}>{role}</option>)}</select></label>
           {borrowerRoles.includes(form.role) && <Field label="Full name" value={form.fullName} onChange={(value) => setForm({ ...form, fullName: value })} placeholder="Ex. Juan Dela Cruz" autoComplete="name" required />}
-          <Field label="Institutional email" type="email" value={form.email} onChange={(value) => setForm({ ...form, email: value })} required />
+          <Field label="Institutional email" type="email" value={form.email} onChange={(value) => setForm({ ...form, email: value })} placeholder={borrowerRoles.includes(form.role) ? `name@${borrowerEmailDomains[form.role]}` : undefined} required />
+          {borrowerRoles.includes(form.role) && <p className="text-xs leading-5 text-slate-500 sm:col-span-2">{form.role === "faculty" ? "Faculty emails must end with" : "Student emails must end with"} @{borrowerEmailDomains[form.role]}.</p>}
           <Field label="ID Number" value={form.studentId} onChange={(value) => setForm({ ...form, studentId: value })} required />
           {form.role === "student" && <Field label="Program" value={form.program} onChange={(value) => setForm({ ...form, program: value })} required />}
           <button className="btn-primary sm:col-span-2">{form.role === "custodian" ? "Create custodian account" : "Create account invite"}</button>

@@ -8,7 +8,7 @@ A campus web application for discovering academic equipment, requesting reservat
 
 - React, Vite, Tailwind CSS, React Router, and Axios client.
 - Express REST API backed by MySQL with role-based permissions.
-- Student and faculty registration, email verification, password reset, secure `HttpOnly` JWT cookie, and logout.
+- Student and faculty registration, role-specific sign-in with a separate staff sign-in option, email verification, password reset, secure `HttpOnly` JWT cookie, and logout.
 - Role-specific student, faculty, custodian, and administrator access.
 - Borrower full names, manual administrator approval as an alternative to email verification, and an in-app notification center.
 - Inventory search/filter, categories, image upload, QR generation, and archive behavior.
@@ -42,7 +42,7 @@ A campus web application for discovering academic equipment, requesting reservat
 
    In PowerShell, use `Get-Content .\database\schema.sql | mysql -u root -p` if input redirection is unavailable.
 
-3. Copy `.env.example` to `.env` (`Copy-Item .env.example .env` in PowerShell) and set database, institutional email domain, and SMTP settings. Never commit `.env`.
+3. Copy `.env.example` to `.env` (`Copy-Item .env.example .env` in PowerShell) and set database, student/faculty email domains, and SMTP settings. Never commit `.env`.
    For local development, run `npm run setup:jwt` once to create a strong random JWT secret in `.env` without displaying it. For production, set a managed high-entropy `JWT_SECRET` yourself.
 
 4. Set `EBS_ADMIN_EMAIL`, `EBS_ADMIN_ID_NUMBER`, and a unique `EBS_ADMIN_PASSWORD` (at least 16 characters) in `.env`, then create the initial administrator, sample categories, and demo inventory:
@@ -78,7 +78,8 @@ See `.env.example`. Important settings:
 |---|---|
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | MySQL connection |
 | `JWT_SECRET`, `JWT_EXPIRES_IN` | Signed access token configuration; use a high-entropy secret |
-| `INSTITUTIONAL_EMAIL_DOMAIN` | Domain required for self-registered borrower accounts (default: `my.cspc.edu.ph`) |
+| `INSTITUTIONAL_EMAIL_DOMAIN` | Student email domain for registration and borrower invitations (default: `my.cspc.edu.ph`) |
+| `FACULTY_EMAIL_DOMAIN` | Faculty email domain for registration and borrower invitations (default: `edu.ph`) |
 | `MAX_ACTIVE_RESERVATIONS` | Per-borrower active reservation cap |
 | `CAMPUS_TIMEZONE` | IANA campus timezone used for allowed service hours |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Outbound email |
@@ -92,11 +93,11 @@ For an existing database, apply each migration in `database/migrations` once bef
 
 ### Reservation approval workflow
 
-Borrowers submit requests from the equipment catalogue; submission does not guarantee the reservation. The request appears as **Awaiting staff approval**. A custodian or administrator reviews it from the Reservations page and can approve it or decline it with a reason. The borrower sees the outcome in Notifications, and email is sent when SMTP is configured. Approval reserves the item but does not mean the borrower has collected it. After physically handing the approved item to the borrower, staff scan the equipment QR and reservation code in **Checkout & return** and confirm the pickup; both the borrower and the staff member who records it receive an in-app notification, and the borrower receives an email when SMTP is configured. When the borrower physically returns the item, staff inspect it and confirm the return on the same page. The borrower and processing staff member receive in-app notifications of the recorded return. Pending requests count against availability while awaiting review.
+Borrowers submit requests from the equipment catalogue; submission does not guarantee the reservation. Requested pickup and return times must fall Monday through Saturday, 7:30 AM–5:30 PM campus time (`CAMPUS_TIMEZONE`). The request appears as **Awaiting staff approval**. A custodian or administrator reviews it from the Reservations page and can approve it or decline it with a reason. The borrower sees the outcome in Notifications, and email is sent when SMTP is configured. Approval reserves the item but does not mean the borrower has collected it. After physically handing the approved item to the borrower, staff scan the equipment QR and reservation code in **Checkout & return** and confirm the pickup; both the borrower and the staff member who records it receive an in-app notification, and the borrower receives an email when SMTP is configured. When the borrower physically returns the item, staff inspect it and confirm the return on the same page. The borrower and processing staff member receive in-app notifications of the recorded return. Pending requests count against availability while awaiting review.
 
 ## Test accounts
 
-No shared/default test passwords are committed. Create the initial administrator through the seed command. Self-registration creates a student or faculty borrower account for the configured institutional email domain. All users provide an ID Number; students also provide a program. The borrower can use the one-time email link or an administrator can explicitly approve a student/faculty account from Administration. In development without SMTP, verification links are shown in the UI. For custodian accounts, an administrator creates the account and receives a one-time temporary password to share privately; the custodian must set a personal password at first sign-in. Seeded `DEMO-*` inventory is sample data and must be checked against real campus stock.
+No shared/default test passwords are committed. Create the initial administrator through the seed command. Self-registration and administrator-created borrower invitations require student emails to use `INSTITUTIONAL_EMAIL_DOMAIN` (default: `@my.cspc.edu.ph`) and faculty emails to use `FACULTY_EMAIL_DOMAIN` (default: `@edu.ph`). All users provide an ID Number; students also provide a program. The borrower can use the one-time email link or an administrator can explicitly approve a student/faculty account from Administration. In development without SMTP, verification links are shown in the UI. For custodian accounts, an administrator creates the account and receives a one-time temporary password to share privately; the custodian must set a personal password at first sign-in. Seeded `DEMO-*` inventory is sample data and must be checked against real campus stock.
 
 ## API
 

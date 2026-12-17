@@ -16,7 +16,7 @@ Base path: `/api`. JSON request bodies use `Content-Type: application/json`, exc
 | Method | Path | Access | Body / result |
 |---|---|---|---|
 | POST | `/auth/register` | Public | `{ role, fullName, studentId?, email, program?, password }`; creates an unverified student (requires studentId and program) or faculty borrower (studentId/program not required); role defaults to `student` |
-| POST | `/auth/login` | Public, rate-limited | `{ email, password }`; sets the HttpOnly JWT cookie |
+| POST | `/auth/login` | Public, rate-limited | `{ email, password, accountType? }`; `accountType` may be `student`, `faculty`, or `staff` (custodian/administrator). When provided, the account role must match the selected type. Sets the HttpOnly JWT cookie |
 | POST | `/auth/logout` | Public | Clears the authentication cookie |
 | GET | `/auth/me` | Authenticated | Current account and role |
 | PATCH | `/auth/profile` | Authenticated | `{ fullName, studentId?, program? }`; updates own profile, never role or email |

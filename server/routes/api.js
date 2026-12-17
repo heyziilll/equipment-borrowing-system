@@ -37,6 +37,21 @@ function parse(schema, input) {
     return schema.parse(input);
 }
 
+function requiredBorrowerEmailDomain(role) {
+    return role === "student"
+        ? process.env.INSTITUTIONAL_EMAIL_DOMAIN || "my.cspc.edu.ph"
+        : process.env.FACULTY_EMAIL_DOMAIN || "edu.ph";
+}
+
+function hasRequiredBorrowerEmailDomain(email, role) {
+    return email.endsWith(`@${requiredBorrowerEmailDomain(role).toLowerCase()}`);
+}
+
+function borrowerEmailDomainError(role) {
+    const roleLabel = role === "student" ? "Students" : "Faculty members";
+    return `${roleLabel} must use an email ending in @${requiredBorrowerEmailDomain(role)}.`;
+}
+
 function tokenHash(token) {
     return crypto.createHash("sha256").update(token).digest("hex");
 }
@@ -105,9 +120,8 @@ router.post("/auth/register", async (req, res) => {
         }
     });
     const input = parse(registrationSchema, req.body);
-    const domain = process.env.INSTITUTIONAL_EMAIL_DOMAIN;
-    if (domain && input.email.split("@")[1] !== domain.toLowerCase()) {
-        return res.status(400).json({ error: "Use your institutional email address." });
+    if (!hasRequiredBorrowerEmailDomain(input.email, input.role)) {
+        return res.status(400).json({ error: borrowerEmailDomainError(input.role) });
     }
     const passwordHash = await bcrypt.hash(input.password, 12);
     const [roles] = await db.execute("SELECT id FROM roles WHERE name = ?", [input.role]);
@@ -162,6 +176,7 @@ router.post("/auth/verify-email", async (req, res) => {
 router.post("/auth/login", async (req, res) => {
     const input = parse(z.object({
         email: emailSchema,
+        accountType: z.enum(["student", "faculty", "staff"]).optional(),
         password: z.string().min(1).max(128).refine(
             (value) => Buffer.byteLength(value, "utf8") <= 72,
             "Password cannot exceed bcrypt's 72-byte input limit."
@@ -179,6 +194,14 @@ router.post("/auth/login", async (req, res) => {
     }
     if (user.account_status !== "active" || !user.email_verified_at) {
         return res.status(403).json({ error: "Verify your email or contact an administrator." });
+    }
+    if (input.accountType) {
+        const roleMatchesSelection = input.accountType === "staff"
+            ? staffRoles.includes(user.role)
+            : user.role === input.accountType;
+        if (!roleMatchesSelection) {
+            return res.status(401).json({ error: "This account does not match the selected sign-in option." });
+        }
     }
     const accessToken = signAccessToken(user);
     res.cookie("ebs_token", accessToken, {
@@ -358,6 +381,9 @@ router.post("/users", ...adminOnly, async (req, res) => {
     }).strict(), req.body);
     if (borrowerRoles.includes(input.role) && (!input.fullName || (input.role === "student" && (!input.studentId || !input.program)))) {
         return res.status(400).json({ error: "Borrower accounts require a full name; student accounts also require a student ID and program." });
+    }
+    if (borrowerRoles.includes(input.role) && !hasRequiredBorrowerEmailDomain(input.email, input.role)) {
+        return res.status(400).json({ error: borrowerEmailDomainError(input.role) });
     }
     const [roles] = await db.execute("SELECT id FROM roles WHERE name = ?", [input.role]);
     const isCustodianInvite = input.role === "custodian";
