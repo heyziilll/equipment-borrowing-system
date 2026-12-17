@@ -4,13 +4,14 @@
   "description": "Campus equipment borrowing and inventory management system",
   "main": "app.js",
   "scripts": {
-    "start": "node app.js",
+    "start": "node server.js",
     "dev": "nodemon app.js",
     "dev:client": "npm run dev --prefix client",
     "build": "npm run build --prefix client",
-    "test": "npm test --prefix client",
+    "test": "vitest run",
     "setup:jwt": "node server/scripts/ensure-dev-jwt-secret.js",
-    "seed": "node server/scripts/seed.js"
+    "seed": "node server/scripts/seed.js",
+    "test:watch": "vitest"
   },
   "keywords": [],
   "author": "",
@@ -20,9 +21,8 @@
     "bcrypt": "^6.0.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
-    "dotenv": "^18.0.7",
-    "express-rate-limit": "^8.1.0",
     "express": "^5.3.0",
+    "express-rate-limit": "^8.1.0",
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.0.2",
@@ -34,6 +34,9 @@
     "zod": "^4.1.12"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "dotenv": "^18.0.10",
+    "nodemon": "^3.1.14",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
   }
 }
