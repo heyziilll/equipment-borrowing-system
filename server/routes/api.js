@@ -112,13 +112,9 @@ router.post("/auth/register", async (req, res) => {
         fullName: z.string().trim().min(2).max(160),
         studentId: z.string().trim().min(3).max(40),
         email: emailSchema,
-        program: z.string().trim().min(2).max(120).optional(),
+        program: z.string().trim().min(2).max(120),
         password: passwordSchema
-    }).strict().superRefine((input, context) => {
-        if (input.role === "student" && !input.program) {
-            context.addIssue({ code: "custom", path: ["program"], message: "Program is required for student accounts." });
-        }
-    });
+    }).strict();
     const input = parse(registrationSchema, req.body);
     if (!hasRequiredBorrowerEmailDomain(input.email, input.role)) {
         return res.status(400).json({ error: borrowerEmailDomainError(input.role) });
@@ -330,8 +326,8 @@ router.patch("/auth/profile", ...authRequired, async (req, res) => {
         studentId: z.string().trim().min(3).max(40),
         program: z.string().trim().min(2).max(120).nullable().optional()
     }).strict(), req.body);
-    if (req.user.role === "student" && !input.program) {
-        return res.status(400).json({ error: "Student profiles require a program." });
+    if (borrowerRoles.includes(req.user.role) && !input.program) {
+        return res.status(400).json({ error: "Borrower profiles require a program." });
     }
     await db.execute(
         `UPDATE users SET full_name = ?,
@@ -379,8 +375,8 @@ router.post("/users", ...adminOnly, async (req, res) => {
         email: emailSchema,
         program: z.string().trim().min(2).max(120).optional()
     }).strict(), req.body);
-    if (borrowerRoles.includes(input.role) && (!input.fullName || (input.role === "student" && (!input.studentId || !input.program)))) {
-        return res.status(400).json({ error: "Borrower accounts require a full name; student accounts also require a student ID and program." });
+    if (borrowerRoles.includes(input.role) && (!input.fullName || !input.program || (input.role === "student" && !input.studentId))) {
+        return res.status(400).json({ error: "Borrower accounts require a full name and program; student accounts also require a student ID." });
     }
     if (borrowerRoles.includes(input.role) && !hasRequiredBorrowerEmailDomain(input.email, input.role)) {
         return res.status(400).json({ error: borrowerEmailDomainError(input.role) });

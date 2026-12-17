@@ -94,7 +94,7 @@ function AuthPage({ mode }) {
     try {
       const endpoint = mode === "register" ? "register" : mode === "forgot" ? "forgot-password" : "login";
       const payload = mode === "register"
-        ? { ...form, program: form.role === "student" ? form.program : undefined }
+        ? { ...form, program: form.program }
         : mode === "forgot"
           ? { email: form.email }
           : { email: form.email, password: form.password, accountType: loginType };
@@ -130,11 +130,11 @@ function AuthPage({ mode }) {
             {mode === "login" && (loginType === "staff"
               ? <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"><span className="font-medium text-slate-700">Staff sign in</span><button type="button" className="font-medium text-blue-700" onClick={() => setLoginType("student")}>Student or faculty?</button></div>
               : <div><div role="group" aria-label="Choose account type" className="grid grid-cols-2 gap-2">{["student", "faculty"].map((type) => <button key={type} type="button" aria-pressed={loginType === type} className={`rounded-lg px-4 py-2 text-sm font-medium capitalize ${loginType === type ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`} onClick={() => setLoginType(type)}>{type}</button>)}</div><button type="button" className="mt-2 text-sm font-medium text-blue-700" onClick={() => setLoginType("staff")}>Staff? Sign in here</button></div>)}
-            {mode === "register" && <><label className="block text-sm font-medium text-slate-700">Borrower type<select className="field mt-1.5" value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value, studentId: "", program: "" })}><option value="student">Student</option><option value="faculty">Faculty / Instructor</option></select></label><Field label="Full name" value={form.fullName} onChange={(v) => setForm({ ...form, fullName: v })} placeholder="Ex. Juan Dela Cruz" autoComplete="name" required /><Field label="ID Number" value={form.studentId} onChange={(v) => setForm({ ...form, studentId: v })} required />{form.role === "student" && <Field label="Program of study" value={form.program} onChange={(v) => setForm({ ...form, program: v })} placeholder="Ex. BSIT" required />}</>}
+            {mode === "register" && <><label className="block text-sm font-medium text-slate-700">Borrower type<select className="field mt-1.5" value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value, studentId: "", program: "" })}><option value="student">Student</option><option value="faculty">Faculty / Instructor</option></select></label><Field label="Full name" value={form.fullName} onChange={(v) => setForm({ ...form, fullName: v })} placeholder="Ex. Juan Dela Cruz" autoComplete="name" required /><Field label="ID Number" value={form.studentId} onChange={(v) => setForm({ ...form, studentId: v })} required /><Field label={form.role === "faculty" ? "Program / Department" : "Program of study"} value={form.program} onChange={(v) => setForm({ ...form, program: v })} placeholder="Ex. BSIT" required /></>}
             <Field label="Institutional email" type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} placeholder={mode === "register" ? `name@${borrowerEmailDomains[form.role]}` : mode === "login" && loginType !== "staff" ? `name@${borrowerEmailDomains[loginType]}` : mode === "login" ? "Enter your staff email" : "Enter your institutional email"} required />
             {mode === "register" && <p className="text-xs leading-5 text-slate-500">{form.role === "faculty" ? "Faculty emails must end with" : "Student emails must end with"} @{borrowerEmailDomains[form.role]}.</p>}
             {mode !== "forgot" && <Field label="Password" type="password" minLength={mode === "register" ? 12 : undefined} value={form.password} onChange={(v) => setForm({ ...form, password: v })} placeholder={mode === "register" ? "At least 12 characters" : "Enter your password"} required />}
-            {mode === "register" && <p className="text-xs leading-5 text-slate-500">Passwords must be at least 12 characters. All borrowers provide an ID Number; students also provide their program.</p>}
+            {mode === "register" && <p className="text-xs leading-5 text-slate-500">Passwords must be at least 12 characters. All borrowers provide an ID Number and program.</p>}
             <Notice message={message} error={error} />
             {developmentLink && <a className="mb-4 block break-all text-sm text-blue-700 underline" href={developmentLink}>Development link: {developmentLink}</a>}
             <button className="btn-primary w-full py-3" disabled={busy}>{busy ? "Please wait…" : mode === "register" ? "Create account" : mode === "forgot" ? "Send reset link" : "Sign in"}</button>
@@ -587,9 +587,7 @@ function ProfilePage() {
         <Field label="Full name" value={form.fullName} onChange={(value) => setForm({ ...form, fullName: value })} autoComplete="name" required />
         <label className="block text-sm font-medium text-slate-700">Email address<input className="field mt-1.5 bg-slate-50 text-slate-600" value={user.email} readOnly aria-readonly="true" /><span className="mt-1 block text-xs font-normal text-slate-500">To change your email, contact an administrator so verification can be handled.</span></label>
         <Field label="ID Number" value={form.studentId} onChange={(value) => setForm({ ...form, studentId: value })} required />
-        {isBorrower && <>
-          <Field label="Program of study" value={form.program} onChange={(value) => setForm({ ...form, program: value })} required={user.role === "student"} />
-        </>}
+        {isBorrower && <Field label={user.role === "faculty" ? "Program / Department" : "Program of study"} value={form.program} onChange={(value) => setForm({ ...form, program: value })} required />}
         <button className="btn-primary" disabled={busy}>{busy ? "Saving…" : "Save profile"}</button>
       </form>
     </section>
@@ -840,7 +838,7 @@ function AdminPage() {
         studentId: form.studentId,
         ...(borrowerRoles.includes(form.role) ? {
           fullName: form.fullName,
-          ...(form.role === "student" ? { program: form.program } : {})
+          program: form.program
         } : {})
       });
       setError(false); setNotice(data.message); setActionLinks(data.setupLinks || null);
@@ -900,7 +898,7 @@ function AdminPage() {
           <Field label="Institutional email" type="email" value={form.email} onChange={(value) => setForm({ ...form, email: value })} placeholder={borrowerRoles.includes(form.role) ? `name@${borrowerEmailDomains[form.role]}` : undefined} required />
           {borrowerRoles.includes(form.role) && <p className="text-xs leading-5 text-slate-500 sm:col-span-2">{form.role === "faculty" ? "Faculty emails must end with" : "Student emails must end with"} @{borrowerEmailDomains[form.role]}.</p>}
           <Field label="ID Number" value={form.studentId} onChange={(value) => setForm({ ...form, studentId: value })} required />
-          {form.role === "student" && <Field label="Program" value={form.program} onChange={(value) => setForm({ ...form, program: value })} required />}
+          {borrowerRoles.includes(form.role) && <Field label={form.role === "faculty" ? "Program / Department" : "Program"} value={form.program} onChange={(value) => setForm({ ...form, program: value })} placeholder="Ex. BSIT" required />}
           <button className="btn-primary sm:col-span-2">{form.role === "custodian" ? "Create custodian account" : "Create account invite"}</button>
         </form>
       </section>
