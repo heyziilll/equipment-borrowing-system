@@ -88,7 +88,7 @@ function DemoWarning() {
     return () => robotsMeta.remove();
   }, []);
   if (!publicDemoMode) return null;
-  return <div role="note" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Public class demo: use fictional names, IDs, and email addresses only. Do not enter real personal or borrowing information.</div>;
+  return <div role="note" className="mb-4 flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600"><ShieldCheck size={15} className="mt-0.5 shrink-0 text-slate-500" /><span>Public preview: Use fictional account and reservation details. Do not enter real personal information.</span></div>;
 }
 
 function AuthPage({ mode }) {
