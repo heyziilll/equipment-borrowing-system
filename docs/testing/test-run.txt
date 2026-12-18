@@ -1,0 +1,34 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mC:/xampp/htdocs/equipment-borrowing-system[39m
+
+ [32m✓[39m tests/routes.test.js[2m > [22mAPI Health & Auth[2m > [22mGET /health responds with database connected[32m 40[2mms[22m[39m
+ [32m✓[39m tests/routes.test.js[2m > [22mAPI Health & Auth[2m > [22mPOST /api/auth/login rejects wrong password[32m 60[2mms[22m[39m
+ [32m✓[39m tests/routes.test.js[2m > [22mAPI Health & Auth[2m > [22mPOST /api/auth/login succeeds with seeded student account[32m 58[2mms[22m[39m
+ [32m✓[39m tests/routes.test.js[2m > [22mAPI Health & Auth[2m > [22mGET /api/reservations rejects unauthenticated requests[32m 3[2mms[22m[39m
+ [32m✓[39m tests/routes.test.js[2m > [22mAPI Health & Auth[2m > [22mUnknown route returns 404 JSON[32m 3[2mms[22m[39m
+ [32m✓[39m tests/routes.test.js[2m > [22mAPI Health & Auth[2m > [22mStudent 2 cannot access Student 1's reservation[32m 63[2mms[22m[39m
+ [32m✓[39m tests/routes.test.js[2m > [22mAPI Health & Auth[2m > [22mStudent 2 only receives their own notifications[32m 84[2mms[22m[39m
+ [32m✓[39m tests/routes.test.js[2m > [22mAPI Health & Auth[2m > [22mStudent is refused access to staff/admin route with 403[32m 64[2mms[22m[39m
+ [32m✓[39m tests/validation.test.js[2m > [22mvalidateReservation[2m > [22maccepts valid purpose and dates[32m 2[2mms[22m[39m
+ [32m✓[39m tests/validation.test.js[2m > [22mvalidateReservation[2m > [22mtrims whitespace around purpose[32m 0[2mms[22m[39m
+ [32m✓[39m tests/validation.test.js[2m > [22mvalidateReservation[2m > [22maccepts purpose at exact minimum length (5 chars)[32m 0[2mms[22m[39m
+ [32m✓[39m tests/validation.test.js[2m > [22mvalidateReservation[2m > [22mrejects purpose shorter than 5 characters[32m 0[2mms[22m[39m
+ [32m✓[39m tests/validation.test.js[2m > [22mvalidateReservation[2m > [22mrejects empty or missing purpose[32m 0[2mms[22m[39m
+ [32m✓[39m tests/validation.test.js[2m > [22mvalidateReservation[2m > [22maccepts purpose at exact maximum length (255 chars)[32m 0[2mms[22m[39m
+ [32m✓[39m tests/validation.test.js[2m > [22mvalidateReservation[2m > [22mrejects purpose longer than 255 characters[32m 0[2mms[22m[39m
+ [32m✓[39m tests/validation.test.js[2m > [22mvalidateReservation[2m > [22mrejects when due_at is earlier than pickup_at[32m 0[2mms[22m[39m
+ [32m✓[39m tests/validation.test.js[2m > [22mvalidateReservation[2m > [22mrejects when due_at equals pickup_at[32m 0[2mms[22m[39m
+ [32m✓[39m tests/validation.test.js[2m > [22mvalidateReservation[2m > [22mrejects invalid date strings[32m 0[2mms[22m[39m
+ [32m✓[39m client/src/utils.test.js[2m > [22mrole-aware UI helpers[2m > [22mallows student and faculty borrowing only[32m 1[2mms[22m[39m
+ [32m✓[39m client/src/utils.test.js[2m > [22mrole-aware UI helpers[2m > [22mrestricts equipment management to staff roles[32m 0[2mms[22m[39m
+ [32m✓[39m client/src/utils.test.js[2m > [22mrole-aware UI helpers[2m > [22mbuilds report export paths[32m 0[2mms[22m[39m
+ [32m✓[39m client/src/utils.test.js[2m > [22mrole-aware UI helpers[2m > [22muses distinct colors for equipment availability statuses[32m 0[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m3 passed[39m[22m[90m (3)[39m
+[2m      Tests [22m [1m[32m22 passed[39m[22m[90m (22)[39m
+[2m   Start at [22m 14:15:45
+[2m   Duration [22m 1.98s[2m (import 53%, tests 43%, worker 3%, transform 1%)[22m
+
+[2m    Isolate [22m [33m3 workers spawned[39m[2m · ~132ms startup each (spawn + environment, per file)[22m
+[2m            [22m [2mat least ~264ms faster with [22m[33misolate: false[39m[2m — reuses workers across files instead of one per file[22m
+
