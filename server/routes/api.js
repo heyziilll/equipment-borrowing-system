@@ -620,7 +620,7 @@ router.get("/equipment", ...authRequired, async (req, res) => {
         q: z.string().trim().max(100).optional(),
         category: z.coerce.number().int().positive().optional(),
         status: z.enum(["Available", "Reserved", "Checked Out", "Under Maintenance", "Lost"]).optional(),
-        page: z.coerce.number().int().min(1).default(1),
+        page: z.coerce.number().int().min(1).max(Math.floor(Number.MAX_SAFE_INTEGER / 100)).default(1),
         limit: z.coerce.number().int().min(1).max(100).default(20)
     }), req.query);
     const conditions = ["e.archived_at IS NULL"];
@@ -648,8 +648,8 @@ router.get("/equipment", ...authRequired, async (req, res) => {
                 e.quantity, e.location, e.status,
                 c.id AS categoryId, c.name AS category
          FROM equipment e JOIN categories c ON c.id = e.category_id
-         WHERE ${where} ORDER BY e.name LIMIT ? OFFSET ?`,
-        [...params, query.limit, offset]
+         WHERE ${where} ORDER BY e.name LIMIT ${query.limit} OFFSET ${offset}`,
+        params
     );
     const [count] = await db.execute(`SELECT COUNT(*) AS total FROM equipment e WHERE ${where}`, params);
     res.json({ equipment: rows, pagination: { page: query.page, limit: query.limit, total: count[0].total } });
