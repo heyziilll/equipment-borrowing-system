@@ -1,0 +1,38 @@
+services:
+  - type: web
+    name: equipment-borrowing-system-demo
+    runtime: node
+    plan: free
+    branch: development
+    buildCommand: npm ci && npm ci --prefix client && npm run build
+    startCommand: npm run seed && npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: EBS_DEMO_MODE
+        value: "true"
+      - key: VITE_EBS_DEMO_MODE
+        value: "true"
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: DB_SSL
+        value: "true"
+      - key: DB_CONNECTION_LIMIT
+        value: "5"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: EBS_ADMIN_EMAIL
+        sync: false
+      - key: EBS_ADMIN_ID_NUMBER
+        sync: false
+      - key: EBS_ADMIN_PASSWORD
+        sync: false

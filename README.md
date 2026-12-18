@@ -68,7 +68,7 @@ Production builds:
 npm run build
 ```
 
-Set `NODE_ENV=production`, configure `CLIENT_ORIGIN` and `APP_BASE_URL` to the deployed HTTPS origin, and serve the built `client/dist` through the Express process or a same-origin reverse proxy.
+Set `NODE_ENV=production`, configure `CLIENT_ORIGIN` and `APP_BASE_URL` to the deployed HTTPS origin, and serve the built `client/dist` through the Express process or a same-origin reverse proxy. For the public, fake-data class demo only, see [Free demo deployment](./docs/FREE-DEMO-DEPLOYMENT.md).
 
 ## Configuration
 
@@ -77,7 +77,9 @@ See `.env.example`. Important settings:
 | Variable | Purpose |
 |---|---|
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | MySQL connection |
+| `DB_SSL` | Enable verified TLS for the database connection (`true` for hosted TiDB) |
 | `JWT_SECRET`, `JWT_EXPIRES_IN` | Signed access token configuration; use a high-entropy secret |
+| `EBS_DEMO_MODE` | Enables the public-demo warning, no-index response, and no-email demo links; keep `false` outside the isolated fake-data demo |
 | `INSTITUTIONAL_EMAIL_DOMAIN` | Student email domain for registration and borrower invitations (default: `my.cspc.edu.ph`) |
 | `FACULTY_EMAIL_DOMAIN` | Faculty email domain for registration and borrower invitations (default: `edu.ph`) |
 | `MAX_ACTIVE_RESERVATIONS` | Per-borrower active reservation cap |
@@ -86,6 +88,8 @@ See `.env.example`. Important settings:
 | `CLIENT_ORIGIN` | Comma-separated allowed browser origins |
 | `APP_BASE_URL` | Public UI origin used in verification/reset links |
 | `EBS_ADMIN_EMAIL`, `EBS_ADMIN_ID_NUMBER`, `EBS_ADMIN_PASSWORD` | Initial admin account details; never publish them |
+
+`VITE_EBS_DEMO_MODE=true` is a client build-time setting used only for the public demo warning and page metadata. It is not a security control.
 
 Run `npm run setup:jwt` only for local development. It updates only a missing, placeholder, or too-short `JWT_SECRET` in `.env`, preserves valid secrets, and refuses to generate a secret when production is configured.
 

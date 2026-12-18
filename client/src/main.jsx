@@ -14,6 +14,7 @@ import "./style.css";
 const AuthContext = createContext(null);
 const useAuth = () => useContext(AuthContext);
 const borrowerEmailDomains = { student: "my.cspc.edu.ph", faculty: "edu.ph" };
+const publicDemoMode = import.meta.env.VITE_EBS_DEMO_MODE === "true";
 
 function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -77,6 +78,19 @@ function Notice({ message, error }) {
   return <div role="status" className={`mb-4 rounded-xl border px-4 py-3 text-sm ${error ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{message}</div>;
 }
 
+function DemoWarning() {
+  useEffect(() => {
+    if (!publicDemoMode) return undefined;
+    const robotsMeta = document.createElement("meta");
+    robotsMeta.name = "robots";
+    robotsMeta.content = "noindex, nofollow";
+    document.head.appendChild(robotsMeta);
+    return () => robotsMeta.remove();
+  }, []);
+  if (!publicDemoMode) return null;
+  return <div role="note" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Public class demo: use fictional names, IDs, and email addresses only. Do not enter real personal or borrowing information.</div>;
+}
+
 function AuthPage({ mode }) {
   const { user, setUser } = useAuth();
   const navigate = useNavigate();
@@ -126,6 +140,7 @@ function AuthPage({ mode }) {
         <div className="card w-full max-w-md p-7 sm:p-9">
           <Link to="/login" className="flex items-center gap-2 text-sm font-semibold text-blue-700 lg:hidden"><Boxes size={19} /> EBS Campus</Link>
           <h2 className="mt-6 text-2xl font-semibold text-slate-900">{title}</h2><p className="mt-2 text-sm text-slate-500">{mode === "register" ? "Use your institutional details to get started." : mode === "forgot" ? "We’ll send a secure reset link if your account exists." : loginType === "staff" ? "Sign in with your staff account." : `Sign in with your ${loginType} account.`}</p>
+          <DemoWarning />
           <form className="mt-7 space-y-4" onSubmit={submit}>
             {mode === "login" && (loginType === "staff"
               ? <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"><span className="font-medium text-slate-700">Staff sign in</span><button type="button" className="font-medium text-blue-700" onClick={() => setLoginType("student")}>Student or faculty?</button></div>
@@ -136,7 +151,7 @@ function AuthPage({ mode }) {
             {mode !== "forgot" && <Field label="Password" type="password" minLength={mode === "register" ? 12 : undefined} value={form.password} onChange={(v) => setForm({ ...form, password: v })} placeholder={mode === "register" ? "At least 12 characters" : "Enter your password"} required />}
             {mode === "register" && <p className="text-xs leading-5 text-slate-500">Passwords must be at least 12 characters. All borrowers provide an ID Number and program.</p>}
             <Notice message={message} error={error} />
-            {developmentLink && <a className="mb-4 block break-all text-sm text-blue-700 underline" href={developmentLink}>Development link: {developmentLink}</a>}
+            {developmentLink && <a className="mb-4 block break-all text-sm text-blue-700 underline" href={developmentLink}>{publicDemoMode ? "Demo link: " : "Development link: "}{developmentLink}</a>}
             <button className="btn-primary w-full py-3" disabled={busy}>{busy ? "Please wait…" : mode === "register" ? "Create account" : mode === "forgot" ? "Send reset link" : "Sign in"}</button>
           </form>
           <div className="mt-5 flex justify-between text-sm text-slate-600">
@@ -240,7 +255,7 @@ function Layout({ children }) {
       <div className="mt-8 hidden rounded-xl border border-white/10 p-4 text-xs leading-5 text-slate-400 md:block"><ShieldCheck size={17} className="mb-2 text-emerald-400" />Signed-in access is role restricted. Report account or equipment issues to a custodian.</div>
       <div className="mt-5 flex items-center justify-between border-t border-white/10 px-2 pt-4 md:mt-8"><div className="min-w-0"><div className="truncate text-sm font-medium">{user.email}</div><div className="mt-0.5 text-xs capitalize text-slate-400">{user.role.replace("_", " ")}</div></div><button onClick={logout} title="Sign out" className="rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white"><LogOut size={17} /></button></div>
     </aside>
-    <main className="main-panel flex-1 px-5 py-6 sm:px-8 lg:px-10"><div className="mx-auto max-w-7xl">{logoutError && <Notice message={logoutError} error />}{notificationError && <Notice message={notificationError} error />}{children}</div></main>
+    <main className="main-panel flex-1 px-5 py-6 sm:px-8 lg:px-10"><div className="mx-auto max-w-7xl"><DemoWarning />{logoutError && <Notice message={logoutError} error />}{notificationError && <Notice message={notificationError} error />}{children}</div></main>
   </div>;
 }
 

@@ -10,11 +10,18 @@ const api = require("./server/routes/api");
 const { errorHandler } = require("./server/middleware/errors");
 
 const app = express();
-const allowedOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
+const demoMode = process.env.EBS_DEMO_MODE === "true";
+const allowedOrigins = (process.env.CLIENT_ORIGIN || process.env.RENDER_EXTERNAL_URL || "http://localhost:5173")
     .split(",")
     .map((origin) => origin.trim());
 
 app.disable("x-powered-by");
+if (demoMode) {
+    app.use((_req, res, next) => {
+        res.setHeader("X-Robots-Tag", "noindex, nofollow");
+        next();
+    });
+}
 app.use(helmet({
     crossOriginResourcePolicy: { policy: "cross-origin" },
     contentSecurityPolicy: { directives: { "style-src-attr": ["'unsafe-inline'"] } }
@@ -81,7 +88,7 @@ if (require.main === module) {
     if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
         invalidSettings.push("JWT_SECRET (must contain at least 32 characters)");
     }
-    if (process.env.NODE_ENV === "production") {
+    if (process.env.NODE_ENV === "production" && !demoMode) {
         const requiredProductionSettings = ["SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "MAIL_FROM"];
         invalidSettings.push(...requiredProductionSettings.filter((key) => !process.env[key]));
     }

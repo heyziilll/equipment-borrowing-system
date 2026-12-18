@@ -37,6 +37,14 @@ function parse(schema, input) {
     return schema.parse(input);
 }
 
+function appBaseUrl() {
+    return process.env.APP_BASE_URL || process.env.RENDER_EXTERNAL_URL || "http://localhost:5173";
+}
+
+function shouldExposeActionLinks() {
+    return process.env.NODE_ENV !== "production" || process.env.EBS_DEMO_MODE === "true";
+}
+
 function requiredBorrowerEmailDomain(role) {
     return role === "student"
         ? process.env.INSTITUTIONAL_EMAIL_DOMAIN || "my.cspc.edu.ph"
@@ -127,7 +135,7 @@ router.post("/auth/register", async (req, res) => {
         [roles[0].id, input.studentId || null, input.fullName, input.email, input.program || null, passwordHash]
     );
     const token = await createActionToken(result.insertId, "verify_email");
-    const verifyUrl = `${process.env.APP_BASE_URL || "http://localhost:5173"}/verify-email?token=${token}`;
+    const verifyUrl = `${appBaseUrl()}/verify-email?token=${token}`;
     const emailSent = await deliverEmail({
         to: input.email,
         subject: "Verify your EBS account",
@@ -136,9 +144,11 @@ router.post("/auth/register", async (req, res) => {
     res.status(201).json({
         message: emailSent
             ? "Account created. Check your institutional email to verify it."
-            : "Account created, but the verification email could not be delivered. Ask an administrator to check SMTP configuration.",
+            : process.env.EBS_DEMO_MODE === "true"
+                ? "Demo account created. Use the verification link shown below."
+                : "Account created, but the verification email could not be delivered. Ask an administrator to check SMTP configuration.",
         emailSent,
-        verificationLink: process.env.NODE_ENV === "production" ? undefined : verifyUrl
+        verificationLink: shouldExposeActionLinks() ? verifyUrl : undefined
     });
 });
 
@@ -269,12 +279,12 @@ router.post("/auth/forgot-password", async (req, res) => {
     let resetUrl;
     if (rows[0]) {
         const token = await createActionToken(rows[0].id, "reset_password");
-        resetUrl = `${process.env.APP_BASE_URL || "http://localhost:5173"}/reset-password?token=${token}`;
+        resetUrl = `${appBaseUrl()}/reset-password?token=${token}`;
         await deliverEmail({ to: email, subject: "Reset your EBS password", text: `Reset within 30 minutes: ${resetUrl}` });
     }
     res.json({
         message: "If the account exists, password reset instructions have been sent.",
-        resetLink: process.env.NODE_ENV === "production" ? undefined : resetUrl
+        resetLink: shouldExposeActionLinks() ? resetUrl : undefined
     });
 });
 
@@ -404,7 +414,7 @@ router.post("/users", ...adminOnly, async (req, res) => {
     }
     const resetToken = await createActionToken(result.insertId, "reset_password");
     const verifyToken = await createActionToken(result.insertId, "verify_email");
-    const baseUrl = process.env.APP_BASE_URL || "http://localhost:5173";
+    const baseUrl = appBaseUrl();
     const resetUrl = `${baseUrl}/reset-password?token=${resetToken}`;
     const verifyUrl = `${baseUrl}/verify-email?token=${verifyToken}`;
     const emailSent = await deliverEmail({
@@ -459,7 +469,7 @@ router.post("/users/:id/resend-invitation", ...adminOnly, async (req, res) => {
     );
     const resetToken = await createActionToken(user.id, "reset_password");
     const verifyToken = await createActionToken(user.id, "verify_email");
-    const baseUrl = process.env.APP_BASE_URL || "http://localhost:5173";
+    const baseUrl = appBaseUrl();
     const resetUrl = `${baseUrl}/reset-password?token=${resetToken}`;
     const verifyUrl = `${baseUrl}/verify-email?token=${verifyToken}`;
     const emailSent = await deliverEmail({
@@ -518,7 +528,7 @@ router.post("/users/:id/resend-verification", ...adminOnly, async (req, res) => 
         [user.id]
     );
     const token = await createActionToken(user.id, "verify_email");
-    const verifyUrl = `${process.env.APP_BASE_URL || "http://localhost:5173"}/verify-email?token=${token}`;
+    const verifyUrl = `${appBaseUrl()}/verify-email?token=${token}`;
     const emailSent = await deliverEmail({
         to: user.email,
         subject: "Verify your EBS account",
@@ -529,9 +539,11 @@ router.post("/users/:id/resend-verification", ...adminOnly, async (req, res) => 
     res.json({
         message: emailSent
             ? "Verification link sent to the borrower's email."
-            : "Verification email could not be delivered. Use the development link below or check SMTP settings.",
+            : process.env.EBS_DEMO_MODE === "true"
+                ? "Demo verification link is shown below."
+                : "Verification email could not be delivered. Use the development link below or check SMTP settings.",
         emailSent,
-        verificationLink: process.env.NODE_ENV === "production" ? undefined : verifyUrl
+        verificationLink: shouldExposeActionLinks() ? verifyUrl : undefined
     });
 });
 
