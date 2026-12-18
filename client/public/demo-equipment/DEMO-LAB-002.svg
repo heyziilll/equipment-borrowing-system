@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-label="Soldering station illustration">
+  <rect width="320" height="240" rx="24" fill="#f0f5ff"/>
+  <circle cx="255" cy="50" r="20" fill="#dce8ff"/>
+  <rect x="60" y="119" width="132" height="72" rx="13" fill="#34445d"/>
+  <rect x="76" y="134" width="60" height="34" rx="5" fill="#b9e8dd"/>
+  <path d="M88 151h12m8 0h17" stroke="#416a60" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="164" cy="151" r="10" fill="#f3bf4b"/>
+  <path d="M191 151c36 0 28-50 59-50" fill="none" stroke="#687b96" stroke-width="5"/>
+  <path d="m225 64 45-17 14 12-36 35-14-3z" fill="#26354b"/>
+  <path d="m270 47 21-8-7 20" fill="#f1a46e"/>
+  <path d="M83 191v11m91-11v11m-107 8h123" stroke="#26354b" stroke-width="7" stroke-linecap="round"/>
+  <path d="M226 115h41" stroke="#aac0e4" stroke-width="4" stroke-linecap="round"/>
+</svg>

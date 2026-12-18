@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-label="Network cable tester illustration">
+  <rect width="320" height="240" rx="24" fill="#eaf8f6"/>
+  <circle cx="50" cy="51" r="21" fill="#d2eee8"/>
+  <rect x="51" y="76" width="91" height="119" rx="17" fill="#34445a"/>
+  <rect x="67" y="94" width="59" height="34" rx="5" fill="#bfeadf"/>
+  <path d="M77 112h9m8 0h9m8 0h8" stroke="#47766a" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="78" cy="149" r="5" fill="#78d3a6"/>
+  <circle cx="96" cy="149" r="5" fill="#f5c955"/>
+  <circle cx="114" cy="149" r="5" fill="#78d3a6"/>
+  <path d="M79 168h37" stroke="#8b9bb1" stroke-width="6" stroke-linecap="round"/>
+  <rect x="195" y="105" width="70" height="89" rx="15" fill="#51627b"/>
+  <path d="M142 166c29 2 17-49 53-49" fill="none" stroke="#ee9c57" stroke-width="7" stroke-linecap="round"/>
+  <path d="M214 126h31m-31 16h31m-31 16h31" stroke="#c6d0df" stroke-width="5" stroke-linecap="round"/>
+  <path d="M75 195v12m39-12v12m-53 8h67" stroke="#26364e" stroke-width="6" stroke-linecap="round"/>
+</svg>

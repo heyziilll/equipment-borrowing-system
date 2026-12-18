@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-label="Portable projection screen illustration">
+  <rect width="320" height="240" rx="24" fill="#eff8f5"/>
+  <circle cx="52" cy="48" r="19" fill="#d5eee5"/>
+  <path d="M79 51h162a9 9 0 0 1 9 9v107H70V60a9 9 0 0 1 9-9Z" fill="#ffffff" stroke="#38566a" stroke-width="8"/>
+  <path d="M87 68h146v80H87z" fill="#d8efff"/>
+  <path d="m105 130 34-34 25 24 20-19 35 31" fill="none" stroke="#6bb8a4" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M160 167v29m-36 17 36-17 36 17" fill="none" stroke="#38566a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M70 166h180" stroke="#253d50" stroke-width="8" stroke-linecap="round"/>
+</svg>

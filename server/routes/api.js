@@ -23,6 +23,10 @@ const upload = multer({
 });
 const borrowerRoles = ["student", "faculty"];
 const staffRoles = ["custodian", "administrator"];
+const demoImageAssetCodes = new Set([
+    "DEMO-AV-001", "DEMO-AV-002", "DEMO-CMP-001", "DEMO-CMP-002",
+    "DEMO-LAB-001", "DEMO-LAB-002", "DEMO-NET-001", "DEMO-NET-002"
+]);
 const emailSchema = z.string().trim().email().max(254).transform((value) => value.toLowerCase());
 const passwordSchema = z.string().min(12).max(128).refine(
     (value) => Buffer.byteLength(value, "utf8") <= 72,
@@ -35,6 +39,11 @@ const adminOnly = [authenticate, allow("administrator")];
 
 function parse(schema, input) {
     return schema.parse(input);
+}
+
+function addDemoImage(item) {
+    if (item.imageUrl || !demoImageAssetCodes.has(item.assetCode)) return item;
+    return { ...item, imageUrl: `/demo-equipment/${item.assetCode}.svg` };
 }
 
 function appBaseUrl() {
@@ -652,7 +661,7 @@ router.get("/equipment", ...authRequired, async (req, res) => {
         params
     );
     const [count] = await db.execute(`SELECT COUNT(*) AS total FROM equipment e WHERE ${where}`, params);
-    res.json({ equipment: rows, pagination: { page: query.page, limit: query.limit, total: count[0].total } });
+    res.json({ equipment: rows.map(addDemoImage), pagination: { page: query.page, limit: query.limit, total: count[0].total } });
 });
 
 router.get("/equipment/:id", ...authRequired, async (req, res) => {
@@ -668,7 +677,7 @@ router.get("/equipment/:id", ...authRequired, async (req, res) => {
         [id]
     );
     if (!rows.length) return res.status(404).json({ error: "Equipment not found." });
-    res.json({ equipment: rows[0] });
+    res.json({ equipment: addDemoImage(rows[0]) });
 });
 
 const equipmentInput = z.object({

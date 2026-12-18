@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-label="Portable projector illustration">
+  <rect width="320" height="240" rx="24" fill="#eaf1ff"/>
+  <circle cx="260" cy="48" r="22" fill="#d5e4ff"/>
+  <path d="M66 79h159a15 15 0 0 1 15 15v63a15 15 0 0 1-15 15H66a15 15 0 0 1-15-15V94a15 15 0 0 1 15-15Z" fill="#263650"/>
+  <path d="M75 91h114v69H75z" fill="#344863"/>
+  <circle cx="212" cy="126" r="25" fill="#101a2b"/>
+  <circle cx="212" cy="126" r="16" fill="#6ba6ff"/>
+  <circle cx="212" cy="126" r="8" fill="#d6e8ff"/>
+  <path d="M72 180v12m142-12v12m-120 0h98" stroke="#1b2940" stroke-width="8" stroke-linecap="round"/>
+  <path d="M88 104h63" stroke="#6b7f9e" stroke-width="5" stroke-linecap="round"/>
+  <path d="M83 171h8m12 0h8m12 0h8" stroke="#91a2bc" stroke-width="4" stroke-linecap="round"/>
+</svg>

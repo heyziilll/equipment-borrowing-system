@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-label="Digital multimeter illustration">
+  <rect width="320" height="240" rx="24" fill="#fff8e6"/>
+  <circle cx="258" cy="47" r="21" fill="#ffedbd"/>
+  <rect x="102" y="34" width="116" height="158" rx="23" fill="#f2bc3c" stroke="#34445a" stroke-width="8"/>
+  <rect x="119" y="52" width="82" height="40" rx="6" fill="#d9f1e4" stroke="#34445a" stroke-width="5"/>
+  <path d="M133 77h14m8 0h10m8 0h12" stroke="#43695c" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="160" cy="128" r="27" fill="#34445a"/>
+  <circle cx="160" cy="128" r="17" fill="#f4f6fb"/>
+  <path d="m160 128 11-11" stroke="#f08a55" stroke-width="6" stroke-linecap="round"/>
+  <path d="M132 167h12m32 0h12" stroke="#34445a" stroke-width="7" stroke-linecap="round"/>
+  <path d="M139 191v17m42-17v17" stroke="#34445a" stroke-width="6" stroke-linecap="round"/>
+  <path d="M139 208c-22 8-20 18-20 18m62-18c24 6 22 17 22 17" fill="none" stroke="#4d6079" stroke-width="4" stroke-linecap="round"/>
+</svg>

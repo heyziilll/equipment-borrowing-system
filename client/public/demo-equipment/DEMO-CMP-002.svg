@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-label="Wireless presentation clicker illustration">
+  <rect width="320" height="240" rx="24" fill="#fff5e9"/>
+  <circle cx="252" cy="52" r="23" fill="#ffe2bf"/>
+  <path d="M99 171 169 62a21 21 0 0 1 29-7l19 12a21 21 0 0 1 7 29l-70 109a21 21 0 0 1-29 7l-19-12a21 21 0 0 1-7-29Z" fill="#28364d"/>
+  <path d="m129 151 44-69" stroke="#52647f" stroke-width="9" stroke-linecap="round"/>
+  <circle cx="188" cy="78" r="10" fill="#f7c75a"/>
+  <circle cx="169" cy="108" r="7" fill="#91d3c4"/>
+  <path d="m209 55 24-19m-14 40 35-5m-51-49-2-22" fill="none" stroke="#ff9867" stroke-width="4" stroke-linecap="round"/>
+  <path d="M90 190h136" stroke="#e1c9ad" stroke-width="4" stroke-linecap="round"/>
+</svg>
