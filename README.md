@@ -10,7 +10,7 @@ A campus web application for discovering academic equipment, requesting reservat
 - Express REST API backed by MySQL with role-based permissions.
 - Student and faculty registration, role-specific sign-in with a separate staff sign-in option, email verification, password reset, secure `HttpOnly` JWT cookie, and logout.
 - Role-specific student, faculty, custodian, and administrator access.
-- Borrower full names, manual administrator approval as an alternative to email verification, and an in-app notification center.
+- Borrower full names, self-service student/faculty registration with required institutional email verification (no administrator approval required), and an in-app notification center.
 - Inventory search/filter, categories, image upload, QR generation, and archive behavior.
 - Reservation requests with manual custodian/administrator approval or decline, borrower notifications, cancellation/history, account holds, active reservation limit, and schedule conflict checks.
 - QR assisted checkout/return, return condition and damage incident recording, photo attachment, and downloadable digital checkout receipts.

@@ -147,7 +147,7 @@ function AuthPage({ mode }) {
               : <div><div role="group" aria-label="Choose account type" className="grid grid-cols-2 gap-2">{["student", "faculty"].map((type) => <button key={type} type="button" aria-pressed={loginType === type} className={`rounded-lg px-4 py-2 text-sm font-medium capitalize ${loginType === type ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`} onClick={() => setLoginType(type)}>{type}</button>)}</div><button type="button" className="mt-2 text-sm font-medium text-blue-700" onClick={() => setLoginType("staff")}>Staff? Sign in here</button></div>)}
             {mode === "register" && <><label className="block text-sm font-medium text-slate-700">Borrower type<select className="field mt-1.5" value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value, studentId: "", program: "" })}><option value="student">Student</option><option value="faculty">Faculty / Instructor</option></select></label><Field label="Full name" value={form.fullName} onChange={(v) => setForm({ ...form, fullName: v })} placeholder="Ex. Juan Dela Cruz" autoComplete="name" required /><Field label="ID Number" value={form.studentId} onChange={(v) => setForm({ ...form, studentId: v })} required /><Field label={form.role === "faculty" ? "Program / Department" : "Program of study"} value={form.program} onChange={(v) => setForm({ ...form, program: v })} placeholder="Ex. BSIT" required /></>}
             <Field label="Institutional email" type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} placeholder={mode === "register" ? `name@${borrowerEmailDomains[form.role]}` : mode === "login" && loginType !== "staff" ? `name@${borrowerEmailDomains[loginType]}` : mode === "login" ? "Enter your staff email" : "Enter your institutional email"} required />
-            {mode === "register" && <p className="text-xs leading-5 text-slate-500">{form.role === "faculty" ? "Faculty emails must end with" : "Student emails must end with"} @{borrowerEmailDomains[form.role]}.</p>}
+            {mode === "register" && <p className="text-xs leading-5 text-slate-500">{form.role === "faculty" ? "Faculty emails must end with" : "Student emails must end with"} @{borrowerEmailDomains[form.role]}. No administrator approval is needed; verify this email address before signing in.</p>}
             {mode !== "forgot" && <Field label="Password" type="password" minLength={mode === "register" ? 12 : undefined} value={form.password} onChange={(v) => setForm({ ...form, password: v })} placeholder={mode === "register" ? "At least 12 characters" : "Enter your password"} required />}
             {mode === "register" && <p className="text-xs leading-5 text-slate-500">Passwords must be at least 12 characters. All borrowers provide an ID Number and program.</p>}
             <Notice message={message} error={error} />
@@ -868,12 +868,6 @@ function AdminPage() {
       setTemporaryCredential(data.temporaryPassword ? { email: data.email, password: data.temporaryPassword } : null); load();
     } catch (e) { showError(e); setActionLinks(null); setTemporaryCredential(null); }
   }
-  async function approveBorrower(account) {
-    try {
-      const { data } = await api.post(`/users/${account.id}/approve-borrower`);
-      setError(false); setNotice(data.message); setActionLinks(null); load();
-    } catch (e) { showError(e); }
-  }
   async function addCategory(e) {
     e.preventDefault();
     try { await api.post("/categories", category); setError(false); setNotice("Equipment category created."); setCategory({ name: "", description: "" }); }
@@ -906,7 +900,7 @@ function AdminPage() {
     <div className="grid gap-5 xl:grid-cols-2">
       <section className="card p-5">
         <h2 className="font-semibold">Invite account</h2>
-        <p className="mt-1 text-sm text-slate-500">{form.role === "custodian" ? "Create a custodian account and share its one-time temporary password privately. They must change it at first sign-in." : "Invite by email, or approve borrower accounts manually from the account list."}</p>
+        <p className="mt-1 text-sm text-slate-500">{form.role === "custodian" ? "Create a custodian account and share its one-time temporary password privately. They must change it at first sign-in." : "Create staff accounts or invite borrowers. Borrowers must verify their institutional email before signing in; no administrator approval is required."}</p>
         <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={invite}>
           <label className="block text-sm font-medium">Role<select className="field mt-1.5" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>{["student", "faculty", "custodian", "administrator"].map((role) => <option key={role}>{role}</option>)}</select></label>
           {borrowerRoles.includes(form.role) && <Field label="Full name" value={form.fullName} onChange={(value) => setForm({ ...form, fullName: value })} placeholder="Ex. Juan Dela Cruz" autoComplete="name" required />}
@@ -928,23 +922,22 @@ function AdminPage() {
     </div>
     <section id="user-accounts" className="card mt-5 p-5">
       <h2 className="font-semibold">User accounts</h2>
-      <p className="mt-1 text-sm text-slate-500">Admin approval allows borrower sign-in without verifying mailbox ownership. Approve only people whose campus identity you have checked.</p>
+      <p className="mt-1 text-sm text-slate-500">Student and faculty accounts can register without administrator approval. They must verify their institutional email before signing in.</p>
       <div className="table-scroll mt-4">
         <table className="w-full min-w-[900px] text-left text-sm">
-          <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{["Email", "Role", "ID Number", "Program", "Verified / approved", "Account", "Actions"].map((column) => <th className="px-3 py-3" key={column}>{column}</th>)}</tr></thead>
+          <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{["Email", "Role", "ID Number", "Program", "Email verified", "Account", "Actions"].map((column) => <th className="px-3 py-3" key={column}>{column}</th>)}</tr></thead>
           <tbody className="divide-y divide-slate-100">
             {accounts.map((account) => <tr key={account.id}>
               <td className="px-3 py-3"><div className="flex min-w-56 items-center gap-2"><input className="field min-w-0 py-2" aria-label={`Full name for ${account.email}`} value={account.fullName || ""} placeholder="Enter actual name" onChange={(event) => setAccounts((current) => current.map((item) => item.id === account.id ? { ...item, fullName: event.target.value } : item))} /><button className="shrink-0 font-medium text-blue-700" onClick={() => saveAccountName(account)}>Save</button></div></td>
               <td className="px-3 py-3 capitalize">{account.role}</td>
               <td className="px-3 py-3">{account.studentId || "—"}</td>
               <td className="px-3 py-3">{account.program || "—"}</td>
-              <td className="px-3 py-3">{account.emailVerifiedAt ? "Yes" : "Pending"}</td>
+              <td className="px-3 py-3">{account.emailVerifiedAt ? "Yes" : "Awaiting verification"}</td>
               <td className="px-3 py-3 capitalize">{account.status}</td>
               <td className="px-3 py-3"><div className="flex gap-3">
                 <button className="font-medium text-blue-700" onClick={() => changeStatus(account)}>{account.status === "active" ? "Disable" : "Enable"}</button>
-                {!account.emailVerifiedAt && borrowerRoles.includes(account.role) && <button className="font-medium text-emerald-700" onClick={() => approveBorrower(account)}>Approve borrower</button>}
                 {account.role === "custodian" && <button className="font-medium text-blue-700" onClick={() => resendInvitation(account)}>Generate temporary password</button>}
-                {account.role !== "custodian" && !account.emailVerifiedAt && <button className="font-medium text-blue-700" onClick={() => resendInvitation(account)}>Resend invitation</button>}
+                {account.role !== "custodian" && !account.emailVerifiedAt && <button className="font-medium text-blue-700" onClick={() => resendInvitation(account)}>{borrowerRoles.includes(account.role) ? "Resend verification" : "Resend invitation"}</button>}
               </div></td>
             </tr>)}
           </tbody>

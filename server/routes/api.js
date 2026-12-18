@@ -152,9 +152,9 @@ router.post("/auth/register", async (req, res) => {
     });
     res.status(201).json({
         message: emailSent
-            ? "Account created. Check your institutional email to verify it."
+            ? "Account created. Verify your institutional email before signing in; administrator approval is not required."
             : process.env.EBS_DEMO_MODE === "true"
-                ? "Demo account created. Use the verification link shown below."
+                ? "Demo account created. Use the verification link shown below; administrator approval is not required."
                 : "Account created, but the verification email could not be delivered. Ask an administrator to check SMTP configuration.",
         emailSent,
         verificationLink: shouldExposeActionLinks() ? verifyUrl : undefined
@@ -207,8 +207,11 @@ router.post("/auth/login", async (req, res) => {
     if (!user || !(await bcrypt.compare(input.password, user.password_hash))) {
         return res.status(401).json({ error: "Email or password is incorrect." });
     }
-    if (user.account_status !== "active" || !user.email_verified_at) {
-        return res.status(403).json({ error: "Verify your email or contact an administrator." });
+    if (user.account_status !== "active") {
+        return res.status(403).json({ error: "This account is disabled. Contact an administrator." });
+    }
+    if (!user.email_verified_at) {
+        return res.status(403).json({ error: "Verify your institutional email before signing in. Administrator approval is not required." });
     }
     if (input.accountType) {
         const roleMatchesSelection = input.accountType === "staff"
@@ -494,31 +497,6 @@ router.post("/users/:id/resend-invitation", ...adminOnly, async (req, res) => {
         emailSent,
         setupLinks: emailSent && process.env.NODE_ENV === "production" ? undefined : { resetUrl, verifyUrl }
     });
-});
-
-router.post("/users/:id/approve-borrower", ...adminOnly, async (req, res) => {
-    const id = parse(z.coerce.number().int().positive(), req.params.id);
-    const [users] = await db.execute(
-        `SELECT u.id, u.email_verified_at AS emailVerifiedAt, r.name AS role
-         FROM users u JOIN roles r ON r.id = u.role_id
-         WHERE u.id = ?`,
-        [id]
-    );
-    const user = users[0];
-    if (!user) return res.status(404).json({ error: "User not found." });
-    if (!borrowerRoles.includes(user.role)) {
-        return res.status(400).json({ error: "Only student or faculty borrower accounts can be approved here." });
-    }
-    if (user.emailVerifiedAt) return res.status(409).json({ error: "This borrower is already approved." });
-
-    await db.execute("UPDATE users SET email_verified_at = NOW() WHERE id = ?", [user.id]);
-    await db.execute(
-        `UPDATE auth_tokens SET used_at = NOW()
-         WHERE user_id = ? AND purpose = 'verify_email' AND used_at IS NULL`,
-        [user.id]
-    );
-    await audit(req, "borrower.approved_by_admin", "user", user.id, { role: user.role });
-    res.json({ message: "Borrower approved. They can now sign in using their registered password." });
 });
 
 router.post("/users/:id/resend-verification", ...adminOnly, async (req, res) => {
