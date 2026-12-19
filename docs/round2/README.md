@@ -1,10 +1,5 @@
-# Round 2 working folder
+# Round 2 Evidence and Review — EBS
 
-This folder contains the working documents required by CCIT 106 Final Laboratory 4 — Round 2 Development, UAT, and the Critique.
+This folder contains the Round 2 critique-to-change record, UAT plan and session record, counterpart security-review record, evidence index, and sprint-review outline.
 
-- `critique-to-change.md` — account for every actual Round 1 critique item; issue links and merged-PR/test/screenshot evidence are required.
-- `uat.md` — prepare and record two or three intended-user sessions on the deployed Equipment Borrowing System.
-- `critique-draft.md` — record reproducible, evidence-backed findings from the instructor-assigned counterpart system only.
-- `sprint-review-outline.md` — prepare the required 15-minute sprint review.
-
-**Important:** These are structured working templates. They do not claim that a Round 1 critique has been reviewed, UAT has occurred, any defects have been fixed, or the counterpart system has been tested. Replace placeholders with actual group evidence before submission.
+Record only findings, tests, and sessions that actually occurred. A prepared template is not evidence of a completed activity. Keep private team conversations out of the public repository; use formal GitHub issues, pull requests, test results, and approved evidence instead.
