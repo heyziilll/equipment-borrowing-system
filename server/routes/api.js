@@ -199,13 +199,12 @@ router.post("/auth/login", async (req, res) => {
             return res.status(401).json({ error: "This account does not match the selected sign-in option." });
         }
     }
-    const accessToken = signAccessToken(user);
-    res.cookie("ebs_token", accessToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        maxAge: 60 * 60 * 1000,
-        path: "/api"
+    await new Promise((resolve, reject) => {
+        req.session.regenerate((error) => error ? reject(error) : resolve());
+    });
+    req.session.userId = user.id;
+    await new Promise((resolve, reject) => {
+        req.session.save((error) => error ? reject(error) : resolve());
     });
     res.json({ user: { id: user.id, email: user.email, fullName: user.fullName, role: user.role, accountHold: Boolean(user.account_hold), mustChangePassword: Boolean(user.mustChangePassword) } });
 });
@@ -253,14 +252,28 @@ router.post("/auth/change-password", ...authRequired, async (req, res) => {
     res.json({ message: "Password changed successfully." });
 });
 
-router.post("/auth/logout", (req, res) => {
-    res.clearCookie("ebs_token", {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        path: "/api"
+router.post("/auth/logout", (req, res, next) => {
+    const clearCookies = () => {
+        res.clearCookie("sid", {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            path: "/"
+        });
+        res.clearCookie("ebs_token", {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "strict",
+            path: "/api"
+        });
+        res.status(204).end();
+    };
+
+    if (!req.session) return clearCookies();
+    req.session.destroy((error) => {
+        if (error) return next(error);
+        return clearCookies();
     });
-    res.status(204).end();
 });
 
 router.post("/auth/forgot-password", async (req, res) => {
@@ -791,7 +804,7 @@ router.post("/reservations", ...authRequired, async (req, res) => {
         return res.status(400).json({ error: "Choose a future pickup time and a later return time." });
     }
     if (!isCampusServiceTime(pickup) || !isCampusServiceTime(due)) {
-        return res.status(400).json({ error: "Pickup and return times must be Monday through Saturday, 7:30 AM–5:30 PM campus time." });
+        return res.status(400).json({ error: "Pickup and return times must be Monday through Saturday, 7:30 AMâ€“5:30 PM campus time." });
     }
     const connection = await db.getConnection();
     try {
