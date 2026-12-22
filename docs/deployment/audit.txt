@@ -177,3 +177,12 @@ Production installation exit code: 0
 - bcrypt install script: Approved through npm install-scripts.
 - bcrypt runtime verification: Module loaded; password hash and comparison test PASS.
 - No unreviewed install scripts remained after approval.
+## CLEAN-CLONE VERIFICATION — December 22, 2026
+
+- Cloned the act13-review branch from GitHub into a fresh temporary directory.
+- Root npm ci: PASS; 186 packages installed; 0 vulnerabilities.
+- Client npm ci --include=dev: PASS; 134 packages installed; 0 vulnerabilities.
+- Client tests: PASS; 5 of 5 tests.
+- Client production build: PASS.
+- esbuild@0.28.2 install-script approval warning appeared; build completed successfully.
+- Fresh clone Git working tree: clean.
