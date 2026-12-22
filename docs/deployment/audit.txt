@@ -1,4 +1,4 @@
-﻿# ACT 1.3 - AUDIT EVIDENCE
+# ACT 1.3 - AUDIT EVIDENCE
 Repository: equipment-borrowing-system
 Branch: act13-review
 Date: December 22, 2026
@@ -33,7 +33,7 @@ Date: December 22, 2026
              {mode === "register" && <p className="text-xs leading-5 text-slate-500">Passwords must be at least 12 characters. All borrowers provide an ID Number and program.</p>}
        setTemporaryCredential(data.temporaryPassword ? { email: data.email, password: data.temporaryPassword } : null); load();
 -        <p className="mt-1 text-sm text-slate-500">{form.role === "custodian" ? "Create a custodian account and share its one-time temporary password privately. They must change it at first sign-in." : "Invite by email, or approve borrower accounts manually from the account list."}</p>
-+        <p className="mt-1 text-sm text-slate-500">{form.role === "custodian" ? "Create a custodian account and share its one-time temporary password privately. They must change it at first sign-in." : "Create staff accounts or invite borrowers. Borrowers must verify their institutional email 
++        <p className="mt-1 text-sm text-slate-500">{form.role === "custodian" ? "Create a custodian account and share its one-time temporary password privately. They must change it at first sign-in." : "Create staff accounts or invite borrowers. Borrowers must verify their institutional email
 before signing in; no administrator approval is required."}</p>
                  {account.role === "custodian" && <button className="font-medium text-blue-700" onClick={() => resendInvitation(account)}>Generate temporary password</button>}
 
@@ -125,7 +125,7 @@ At line:1 char:10
 +          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     + CategoryInfo          : NotSpecified: ([33m:String) [], RemoteExcepti    on
     + FullyQualifiedErrorId : NativeCommandError
- 
+
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
@@ -133,3 +133,47 @@ At line:1 char:10
 [32mΓ£ô built in 4.68s[39m
 
 Exit code: 0
+
+===== 4. PRODUCTION INSTALLATION =====
+npm.cmd : npm warn deprecated jpeg-exif@1.1.4: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
+At line:1 char:11
++ $result = npm.cmd ci --omit=dev 2>&1
++           ~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (npm warn deprec... for more inf    o.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+npm warn deprecated crypto-js@4.2.0: Active development of CryptoJS has been discontinued. This library is no longer maintained.
+
+added 160 packages, and audited 161 packages in 5s
+
+40 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   bcrypt@6.0.0 (install: node-gyp-build)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+
+Production installation exit code: 0
+
+## LOCAL RUNTIME VERIFICATION — December 22, 2026
+
+- Local database: XAMPP MariaDB 10.11.16; connection successful.
+- Database initialization: 11 tables created and verified; 4 roles present.
+- Local seed: Initial administrator account created; starter demo equipment present.
+- Application startup: `npm.cmd start` — EBS API listening on port 3000.
+- Local health endpoint: `/health` — READY; database connected; authentication configuration ready; admin account present.
+- Local protected API: `GET /api/auth/me` — HTTP 401 Unauthorized when unauthenticated.
+- Response: `{"error":"Authentication required."}`.
+- No local test credentials or secret values recorded.
+
+## POST-APPROVAL PRODUCTION INSTALL RETEST — December 22, 2026
+
+- Command: `npm.cmd ci --omit=dev`
+- Result: 160 packages installed; 161 packages audited.
+- Vulnerabilities: 0.
+- Exit code: 0.
+- bcrypt install script: Approved through npm install-scripts.
+- bcrypt runtime verification: Module loaded; password hash and comparison test PASS.
+- No unreviewed install scripts remained after approval.
