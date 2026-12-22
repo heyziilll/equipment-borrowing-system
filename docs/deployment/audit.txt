@@ -186,3 +186,15 @@ Production installation exit code: 0
 - Client production build: PASS.
 - esbuild@0.28.2 install-script approval warning appeared; build completed successfully.
 - Fresh clone Git working tree: clean.
+
+## LOCAL DATABASE BACKUP AND RESTORE TEST — December 22, 2026
+
+- Source database: Local XAMPP MariaDB database ebs_db.
+- Backup method: mysqldump using --single-transaction.
+- Backup creation: PASS; file size 18,780 bytes.
+- Restoration target: Separate local test database.
+- Restored tables: 11.
+- Restored roles: 4.
+- Restored DEMO equipment records: 8.
+- Restoration verification: PASS.
+- Production database was not modified.
