@@ -8,7 +8,7 @@ A campus web application for discovering academic equipment, requesting reservat
 
 - React, Vite, Tailwind CSS, React Router, and Axios client.
 - Express REST API backed by MySQL with role-based permissions.
-- Student and faculty registration, role-specific sign-in with a separate staff sign-in option, email verification, password reset, secure `HttpOnly` JWT cookie, and logout.
+- Student and faculty registration, role-specific sign-in with a separate staff sign-in option, email verification, password reset, persistent MySQL-backed sessions for browser authentication, Bearer-token JWT authentication, and logout.
 - Role-specific student, faculty, custodian, and administrator access.
 - Borrower full names, manual administrator approval as an alternative to email verification, and an in-app notification center.
 - Inventory search/filter, categories, image upload, QR generation, and archive behavior.
@@ -43,7 +43,18 @@ A campus web application for discovering academic equipment, requesting reservat
    In PowerShell, use `Get-Content .\database\schema.sql | mysql -u root -p` if input redirection is unavailable.
 
 3. Copy `.env.example` to `.env` (`Copy-Item .env.example .env` in PowerShell) and set database, student/faculty email domains, and SMTP settings. Never commit `.env`.
-   For local development, run `npm run setup:jwt` once to create a strong random JWT secret in `.env` without displaying it. For production, set a managed high-entropy `JWT_SECRET` yourself.
+
+   Both `JWT_SECRET` and `SESSION_SECRET` must contain at least 32 characters.
+
+   For local development, run `npm run setup:jwt` once to create a strong random JWT secret in `.env`.
+
+   Generate a session secret using Node.js:
+
+   ```sh
+   node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+   ```
+
+   Copy the generated value into `SESSION_SECRET` in `.env`. For production, configure both secrets in your hosting provider's environment settings. Never publish or share actual secret values.
 
 4. Set `EBS_ADMIN_EMAIL`, `EBS_ADMIN_ID_NUMBER`, and a unique `EBS_ADMIN_PASSWORD` (at least 16 characters) in `.env`, then create the initial administrator, sample categories, and demo inventory:
 
@@ -77,7 +88,8 @@ See `.env.example`. Important settings:
 | Variable | Purpose |
 |---|---|
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | MySQL connection |
-| `JWT_SECRET`, `JWT_EXPIRES_IN` | Signed access token configuration; use a high-entropy secret |
+| `JWT_SECRET`, `JWT_EXPIRES_IN` | Bearer-token signing and expiration configuration; `JWT_SECRET` must contain at least 32 characters |
+| `SESSION_SECRET` | Required; at least 32 characters. Used to sign session cookies |
 | `INSTITUTIONAL_EMAIL_DOMAIN` | Student email domain for registration and borrower invitations (default: `my.cspc.edu.ph`) |
 | `FACULTY_EMAIL_DOMAIN` | Faculty email domain for registration and borrower invitations (default: `edu.ph`) |
 | `MAX_ACTIVE_RESERVATIONS` | Per-borrower active reservation cap |
@@ -101,7 +113,15 @@ No shared/default test passwords are committed. Create the initial administrator
 
 ## API
 
-All JSON APIs are under `/api`. Authentication is an `HttpOnly`, `SameSite=Strict` JWT cookie. Protected requests must be made from the configured allowed origin. See [API reference](./docs/API.md) for endpoints, roles, and payloads.
+All JSON APIs are under `/api`.
+
+Browser authentication uses persistent server-side sessions stored in MySQL. After a successful login, the server regenerates the session, stores the authenticated user's ID, and saves the session.
+
+`SESSION_SECRET` must contain at least 32 characters and is used to sign session cookies.
+
+Bearer-token authentication is also supported through the `Authorization: Bearer` header. JWT signing uses `JWT_SECRET`, which must also contain at least 32 characters. Token expiration is controlled by `JWT_EXPIRES_IN`.
+
+Protected requests must be made from the configured allowed origin. See [API reference](./docs/API.md) for endpoints, roles, and payloads.
 
 ## Database and project structure
 
@@ -140,6 +160,3 @@ Team members: Hazel Berina; Angel Nicole Pandes; Junel O. Trajada.
 ## License
 
 See [LICENSE](./LICENSE).
-
-
-Testing pull request.
