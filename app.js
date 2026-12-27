@@ -12,8 +12,6 @@ const api = require("./server/routes/api");
 const { errorHandler } = require("./server/middleware/errors");
 
 const app = express();
-app.set("views", path.join(__dirname, "views"));
-app.set("view engine", "ejs");
 const allowedOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
     .split(",")
     .map((origin) => origin.trim());
@@ -96,48 +94,6 @@ app.get("/health", async (req, res, next) => {
     } catch (error) {
         next(error);
     }
-});
-
-app.get("/technology", (_req, res) => {
-    res.render("technology", {
-        requiredTechnologies: [
-            ["Node.js", "Runs the Express API and project scripts; supported versions are declared in package.json."],
-            ["Express.js", "Provides the REST API, renders this EJS page, and hosts the production client."],
-            ["HTML", "The client entry document is client/index.html; this page is rendered from an EJS template."],
-            ["CSS", "Application styles are in client/src/style.css; this page uses client/public/technology.css."],
-            ["JavaScript", "Used by the API, React client, EJS route, and build tooling."],
-            ["Persistent data storage", "MySQL stores accounts, inventory, reservations, transactions, notifications, and audit records."],
-            ["Git", "Source control for the project."],
-            ["GitHub", "The project repository is hosted on GitHub."]
-        ],
-        recommendedTechnologies: [
-            ["EJS", "Used by Express to render this public technology requirements page; React powers the main EBS workflows."],
-            ["MySQL", "Used as the relational database through mysql2."],
-            ["SQLite", "Not used; MySQL already provides persistent relational storage."],
-            ["Express Session", "Used with express-mysql-session to store browser sessions in MySQL."],
-            ["bcrypt", "Used to hash and verify user passwords."],
-            ["dotenv", "Loads local environment configuration from .env."],
-            ["Bootstrap or another CSS framework", "Tailwind CSS styles the React application; the EJS page uses standalone CSS."]
-        ],
-        supportingPackages: [
-            ["EJS", "Renders the public requirements page from an Express view template."],
-            ["React, React DOM", "Interactive client interface for the borrowing workflows."],
-            ["Vite, React and Tailwind Vite plugins, Tailwind CSS", "Client development, production builds, and styling."],
-            ["React Router", "Client-side navigation."],
-            ["mysql2, express-mysql-session", "MySQL connection pooling and persistent browser sessions."],
-            ["express-session", "Manages browser sessions."],
-            ["bcrypt, jsonwebtoken, cookie-parser", "Password hashing, bearer-token authentication, and cookie parsing."],
-            ["cors, helmet, express-rate-limit", "Cross-origin access, security headers, and authentication request limits."],
-            ["multer", "Equipment and incident-photo uploads."],
-            ["node-cron, nodemailer", "Overdue scheduling and email notifications."],
-            ["pdfkit, qrcode, html5-qrcode", "PDF reports, QR generation, and browser QR scanning."],
-            ["zod", "API request validation."],
-            ["axios", "Client API requests."],
-            ["lucide-react", "Interface icons."],
-            ["nodemon", "Automatic API restarts during development."],
-            ["vitest", "Client-side tests."]
-        ]
-    });
 });
 
 app.use("/api", api);
