@@ -1,14 +1,16 @@
-# Round 1 Critique-to-Change — Automated Equipment Borrowing System
+# Round 2 Critique-to-Change Table
 
-**Record status:** Incomplete pending confirmation of the complete formal Round 1 critique list. The C-01 row below records a team-observed registration issue and its development response. The supplied team Messenger discussion is not a formal counterpart critique record, so C-01 must not be represented as independently raised by the counterpart unless the original review record confirms it. Add every formal Round 1 item, including items the team disagreed with.
+## Project: Automated Equipment Borrowing System (EBS)
 
-| Critique ID | Feedback / observation | Decision | GitHub issue | Pull request | Change / response | Evidence and verification | Status |
-|---|---|---|---|---|---|---|---|
-| C-01 (team-observed; formal Round 1 source unconfirmed) | During team testing of borrower sign-in, a newly created student/faculty account appeared to require administrator approval. The team discussed allowing registration with a valid institutional email, followed by email verification before sign-in. | Accept the registration usability change; retain staff approval for reservation requests. | [Issue #4](https://github.com/heyziilll/equipment-borrowing-system/issues/4) | [PR #1](https://github.com/heyziilll/equipment-borrowing-system/pull/1) | The development branch implements student/faculty registration using an institutional email and requires email verification before sign-in. The administrator approval button/API bypass is removed; reservation requests still require staff approval. | The supplied branch archive contains the updated workflow. The previously supplied GitHub screenshot showed PR #1 open with a conflict in `client/src/main.jsx`. Merge, current deployed behavior, and post-merge verification are not established. Private Messenger screenshots are intentionally not included in the public repository. | Change present in development archive; PR merge and final verification pending. Formal Round 1 provenance unconfirmed. |
+**Group:** 11  
+**Record status:** Provisional. The C-01 entry below documents a team-observed registration issue. The complete formal Round 1 critique received from the counterpart group has not yet been confirmed. Do not treat C-01 as counterpart feedback unless the original review record confirms it.
 
-## Evidence rules
+| Critique ID | Raised in Round 1 | GitHub Issue | What Changed | Evidence |
+|---|---|---|---|---|
+| C-01 (team-observed; formal Round 1 source unconfirmed) | During team testing, a newly registered student/faculty account appeared to require administrator approval before sign-in. The team discussed allowing borrower registration with a valid institutional email, followed by email verification, while retaining staff approval for reservation requests. | [Issue #4](https://github.com/heyziilll/equipment-borrowing-system/issues/4) | A registration change was prepared on the `development` branch: student/faculty borrowers can register using the applicable institutional email domain and must verify their email before signing in; reservation requests still require custodian/administrator approval. This describes the change in the development work, not a confirmed merge into `master`. | [PR #1](https://github.com/heyziilll/equipment-borrowing-system/pull/1) is shown as **Open** with merge conflicts in the supplied GitHub screenshot. Therefore, it is not evidence of a merged change. The supplied records do not establish a post-merge passing test or final verification. The Messenger discussion is private team context and should not be uploaded to the public repository. |
 
-- Use the original counterpart critique record as the source for every formal Round 1 row. Do not infer or invent reviewer comments from internal team discussion.
-- For each formal critique, record the original wording or faithful summary, the team's agree/disagree decision, GitHub issue link, PR link, and either passing verification evidence or the required **Not changed** reason and root README Known Issues entry.
-- A code change is not complete evidence until it is merged and the required passing test or screenshot is linked.
-- Do not upload private Messenger conversations to the public repository. They may be retained privately as team context, but they do not replace formal review evidence.
+## Summary
+
+Group 11 has documented one team-observed registration issue and linked it to GitHub Issue #4 and PR #1. The development work describes institutional-email registration and verification for student/faculty borrowers while preserving staff approval for reservation requests. However, the supplied GitHub screenshot shows PR #1 as open with merge conflicts, so the change must not be described as merged or fully verified.
+
+The complete formal Round 1 critique list is still required before this table can be marked complete. Add one row for every actual item in the counterpart group's original feedback, including items the team disagrees with. For each item, provide its GitHub issue and evidence of a merged pull request plus a passing test or screenshot. For an item not changed, state the technical reason and include it in the root `README.md` under **Known issues**.
