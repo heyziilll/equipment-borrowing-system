@@ -4,7 +4,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate 
 import { Html5QrcodeScanner } from "html5-qrcode";
 import {
   Activity, Archive, ArrowDownToLine, Bell, Boxes, CalendarDays, Check, ChevronRight, CircleAlert,
-  ClipboardList, Clock3, LayoutDashboard, LogOut, PackageCheck, QrCode, Search, ShieldCheck,
+  ClipboardList, Clock3, Code2, LayoutDashboard, LogOut, PackageCheck, QrCode, Search, ShieldCheck,
   Eye, EyeOff, TriangleAlert, Users
 } from "lucide-react";
 import api from "./api";
@@ -157,6 +157,7 @@ function AuthPage({ mode }) {
           <div className="mt-5 flex justify-between text-sm text-slate-600">
             {mode === "login" ? <><Link className="hover:text-blue-700" to="/forgot-password">Forgot password?</Link><Link className="font-medium text-blue-700" to="/register">Create account</Link></> : <Link className="font-medium text-blue-700" to="/login">Back to sign in</Link>}
           </div>
+          <Link className="mt-5 inline-block text-sm font-medium text-blue-700 hover:underline" to="/technology">Technology requirements</Link>
         </div>
       </section>
     </div>
@@ -222,6 +223,7 @@ const navigation = [
   { to: "/reservations", title: "Reservations", icon: CalendarDays, roles: ["student", "faculty", "custodian", "administrator"] },
   { to: "/notifications", title: "Notifications", icon: Bell, roles: ["student", "faculty", "custodian", "administrator"] },
   { to: "/profile", title: "My profile", icon: Users, roles: ["student", "faculty", "custodian", "administrator"] },
+  { to: "/technology", title: "Technology requirements", icon: Code2, roles: ["student", "faculty", "custodian", "administrator"] },
   { to: "/desk", title: "Checkout & return", icon: QrCode, roles: ["custodian", "administrator"] },
   { to: "/reports", title: "Reports", icon: ClipboardList, roles: ["custodian", "administrator"] },
   { to: "/admin", title: "Administration", icon: ShieldCheck, roles: ["administrator"] }
@@ -947,6 +949,84 @@ function AdminPage() {
   </>;
 }
 
+const requiredTechnologies = [
+  ["Node.js", "Runs the Express API and project scripts; the project targets Node.js 20 or newer."],
+  ["Express.js", "Provides the REST API and production hosting for the built client."],
+  ["HTML", "The client entry document is client/index.html."],
+  ["CSS", "Application styles are in client/src/style.css."],
+  ["JavaScript", "Used by the backend API, React client, and build tooling."],
+  ["Persistent data storage", "MySQL stores accounts, inventory, reservations, loans, notifications, and audit records."],
+  ["Git", "Source control for the project."],
+  ["GitHub", "The project repository is hosted on GitHub."]
+];
+
+const recommendedTechnologies = [
+  ["EJS", "Not used; React provides the client view layer, so adding EJS would duplicate it."],
+  ["MySQL", "Used as the relational database through mysql2."],
+  ["SQLite", "Not used; MySQL already provides persistent relational storage."],
+  ["Express Session", "Not used; authentication uses signed JWTs in HttpOnly cookies instead."],
+  ["bcrypt", "Used to hash and verify user passwords."],
+  ["dotenv", "Loads local environment configuration from .env."],
+  ["Bootstrap or another CSS framework", "Tailwind CSS is used for utility-based styling."]
+];
+
+const supportingPackages = [
+  ["React, React DOM", "Interactive client interface."],
+  ["Vite, React and Tailwind Vite plugins, Tailwind CSS", "Client development, production builds, and styling."],
+  ["React Router", "Client-side navigation."],
+  ["mysql2", "MySQL connection pooling and database queries."],
+  ["jsonwebtoken, cookie-parser", "Signed-token authentication and cookie parsing."],
+  ["cors, helmet, express-rate-limit", "Cross-origin access, security headers, and authentication request limits."],
+  ["multer", "Equipment and incident-photo uploads."],
+  ["node-cron, nodemailer", "Overdue scheduling and email notifications."],
+  ["pdfkit, qrcode, html5-qrcode", "PDF reports, QR generation, and browser QR scanning."],
+  ["zod", "API request validation."],
+  ["axios", "Client API requests."],
+  ["lucide-react", "Interface icons."],
+  ["nodemon", "Automatic API restarts during development."],
+  ["vitest", "Client-side tests."]
+];
+
+function TechnologyRequirementsPage() {
+  const { user } = useAuth();
+  const backTo = user ? "/" : "/login";
+  return <main className="min-h-screen bg-[#f4f6fa] px-5 py-8 sm:px-8">
+    <div className="mx-auto max-w-5xl">
+      <Link className="text-sm font-medium text-blue-700 hover:underline" to={backTo}>← {user ? "Back to EBS" : "Back to sign in"}</Link>
+      <header className="my-7">
+        <div className="text-xs font-semibold uppercase tracking-[.18em] text-blue-700">Equipment Borrowing System</div>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">Technology requirements</h1>
+        <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-600">The same requirements and technology choices are documented in the project’s GitHub README. Optional recommendations are identified honestly; equivalent tools are explained rather than added redundantly.</p>
+        <a className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:underline" href="https://github.com/heyziilll/equipment-borrowing-system" target="_blank" rel="noreferrer">View the EBS GitHub repository <span aria-hidden="true">↗</span></a>
+      </header>
+      <section className="card p-5 sm:p-6">
+        <h2 className="text-xl font-semibold">Required</h2>
+        <div className="table-scroll mt-4">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-3 py-3">Technology</th><th className="px-3 py-3">EBS implementation</th></tr></thead>
+            <tbody className="divide-y divide-slate-100">{requiredTechnologies.map(([name, details]) => <tr key={name}><th scope="row" className="px-3 py-3 font-semibold text-slate-800">{name}</th><td className="px-3 py-3 leading-6 text-slate-600">{details}</td></tr>)}</tbody>
+          </table>
+        </div>
+      </section>
+      <section className="card mt-5 p-5 sm:p-6">
+        <h2 className="text-xl font-semibold">Recommended</h2>
+        <div className="table-scroll mt-4">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-3 py-3">Technology</th><th className="px-3 py-3">EBS implementation</th></tr></thead>
+            <tbody className="divide-y divide-slate-100">{recommendedTechnologies.map(([name, details]) => <tr key={name}><th scope="row" className="px-3 py-3 font-semibold text-slate-800">{name}</th><td className="px-3 py-3 leading-6 text-slate-600">{details}</td></tr>)}</tbody>
+          </table>
+        </div>
+      </section>
+      <section className="card mt-5 p-5 sm:p-6">
+        <h2 className="text-xl font-semibold">Purpose of additional packages and frameworks</h2>
+        <p className="mt-2 text-sm leading-6 text-slate-600">Each direct dependency supports an implemented EBS feature or project development task.</p>
+        <dl className="mt-4 grid gap-3 sm:grid-cols-2">{supportingPackages.map(([name, purpose]) => <div className="rounded-lg bg-slate-50 p-3" key={name}><dt className="text-sm font-semibold text-slate-800">{name}</dt><dd className="mt-1 text-sm leading-5 text-slate-600">{purpose}</dd></div>)}</dl>
+      </section>
+      <p className="mt-5 text-xs leading-5 text-slate-500">Deployment note: the Render service builds and serves this client with the Express API. Deployment configuration is maintained in render.yaml.</p>
+    </div>
+  </main>;
+}
+
 function App() {
   return <AuthProvider><BrowserRouter><Routes>
     <Route path="/login" element={<AuthPage mode="login" />} />
@@ -954,6 +1034,7 @@ function App() {
     <Route path="/forgot-password" element={<AuthPage mode="forgot" />} />
     <Route path="/reset-password" element={<ResetPasswordPage />} />
     <Route path="/verify-email" element={<VerifyPage />} />
+    <Route path="/technology" element={<TechnologyRequirementsPage />} />
     <Route path="*" element={<Protected><Layout><Routes>
       <Route path="/" element={<Overview />} />
       <Route path="/equipment" element={<EquipmentPage />} />

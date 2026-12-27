@@ -18,12 +18,65 @@ A campus web application for discovering academic equipment, requesting reservat
 - Staff dashboard summaries and inventory, usage, overdue, and damage CSV/PDF exports.
 - Audit events for key account, inventory, reservation, checkout, return, and damage actions.
 
-## Requirements
+## Technology requirements
 
-- Node.js 20 or newer and npm.
+The project uses the required technologies and documents where a recommended option is replaced by an equivalent that better fits the implemented architecture.
+
+### Required
+
+| Requirement | How EBS meets it |
+|---|---|
+| Node.js | Runs the Express API and build scripts. Use Node.js 20 or newer. |
+| Express.js | Serves the REST API and, in production, the built client application. |
+| HTML | `client/index.html` is the entry point for the React application. |
+| CSS | `client/src/style.css` contains the application styles. |
+| JavaScript | Used by the API, React client, and project tooling. |
+| Database or persistent storage | MySQL stores accounts, equipment, reservations, transactions, notifications, and audit records. |
+| Git | The source code is maintained in a Git repository. |
+| GitHub | The repository is hosted at [github.com/heyziilll/equipment-borrowing-system](https://github.com/heyziilll/equipment-borrowing-system). |
+
+### Recommended
+
+| Recommendation | EBS implementation |
+|---|---|
+| EJS | Not used. The frontend is a React single-page application; adding EJS would duplicate the view layer. |
+| MySQL | Used as the application database through `mysql2`. |
+| SQLite | Not used. MySQL already provides the persistent relational database, so a second database would be redundant. |
+| Express Session | Not used. Authentication uses signed JWTs in `HttpOnly` cookies instead of server-side sessions. |
+| bcrypt | Used to hash and verify account passwords. |
+| dotenv | Loads local environment configuration from `.env`; secrets are not committed. |
+| Bootstrap or another CSS framework | Tailwind CSS is used for utility-based styling. |
+
+### Purpose of additional packages and frameworks
+
+Each direct dependency supports an implemented application or development feature:
+
+| Package / framework | Purpose |
+|---|---|
+| React, React DOM | Build and render the interactive client interface. |
+| Vite, `@vitejs/plugin-react`, `@tailwindcss/vite`, Tailwind CSS | Develop and build the client and process its styles. |
+| React Router | Client-side page navigation. |
+| Express | HTTP API and production static-file hosting. |
+| `mysql2` | MySQL connection pool and parameterized database queries. |
+| `bcrypt`, `jsonwebtoken`, `cookie-parser` | Password hashing, signed-token authentication, and cookie parsing. |
+| `dotenv` | Load environment-based configuration. |
+| `cors`, `helmet`, `express-rate-limit` | Configure cross-origin API access, security headers, and authentication request limits. |
+| `multer` | Handle equipment and incident-photo uploads. |
+| `node-cron`, `nodemailer` | Schedule overdue processing and send configured email notifications. |
+| `pdfkit`, `qrcode`, `html5-qrcode` | Generate report PDFs, equipment QR codes, and scan QR codes in the browser. |
+| `zod` | Validate API request data. |
+| `axios` | Make API requests from the client. |
+| `lucide-react` | Provide consistent interface icons. |
+| `nodemon` | Restart the API automatically during local development. |
+| `vitest` | Run client-side tests. |
+
+### Runtime and deployment prerequisites
+
+- npm for installing dependencies and running project scripts.
 - MySQL 8.0.16 or newer (used for enforced check constraints and JSON).
 - A mail server account for verification, reset, and notification email. SMTP is optional for local UI development but required to deliver messages.
 - A modern browser. Custodian QR camera scanning requires HTTPS outside localhost and camera permission.
+- The Render deployment uses Node.js and a configured MySQL-compatible database; see [render.yaml](./render.yaml) for its service configuration.
 
 ## Setup
 
