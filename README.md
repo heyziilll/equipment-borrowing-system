@@ -6,7 +6,7 @@ A campus web application for discovering academic equipment, requesting reservat
 
 ## Features
 
-- React, Vite, Tailwind CSS, React Router, and Axios client, plus an EJS-rendered public technology requirements page.
+- React, Vite, Tailwind CSS, React Router, and Axios client.
 - Express REST API backed by MySQL with role-based permissions.
 - Student and faculty registration, role-specific sign-in with a separate staff sign-in option, email verification, password reset, secure `HttpOnly` JWT cookie, and logout.
 - Role-specific student, faculty, custodian, and administrator access.
@@ -28,10 +28,10 @@ The project uses the required technologies and documents where a recommended opt
 | Requirement | How EBS meets it |
 |---|---|
 | Node.js | Runs the Express API and build scripts. Use Node.js 20 or newer. |
-| Express.js | Serves the REST API, renders the public technology page with EJS, and hosts the built client application in production. |
-| HTML | `client/index.html` is the React entry point; Express also renders HTML from `views/technology.ejs`. |
-| CSS | `client/src/style.css` styles the React app and `client/public/technology.css` styles the EJS page. |
-| JavaScript | Used by the API, React client, EJS route, and project tooling. |
+| Express.js | Serves the REST API and hosts the built React client application in production. |
+| HTML | `client/index.html` is the React entry point. |
+| CSS | Tailwind CSS and `client/src/style.css` style the application. |
+| JavaScript | Used by the API, React client, and project tooling. |
 | Database or persistent storage | MySQL stores accounts, equipment, reservations, transactions, notifications, and audit records. |
 | Git | The source code is maintained in a Git repository. |
 | GitHub | The repository is hosted at [github.com/heyziilll/equipment-borrowing-system](https://github.com/heyziilll/equipment-borrowing-system). |
@@ -40,7 +40,7 @@ The project uses the required technologies and documents where a recommended opt
 
 | Recommendation | EBS implementation |
 |---|---|
-| EJS | Used by Express to render the public `/technology` requirements page. React continues to power the main borrowing workflows. |
+| EJS | Not used; React renders the EBS interface, so a server-side template engine is unnecessary. |
 | MySQL | Used as the application database through `mysql2`. |
 | SQLite | Not used. MySQL already provides the persistent relational database, so a second database would be redundant. |
 | Express Session | Not used. Authentication uses signed JWTs in `HttpOnly` cookies instead of server-side sessions. |
@@ -58,7 +58,6 @@ Each direct dependency supports an implemented application or development featur
 | Vite, `@vitejs/plugin-react`, `@tailwindcss/vite`, Tailwind CSS | Develop and build the client and process its styles. |
 | React Router | Client-side page navigation. |
 | Express | HTTP API and production static-file hosting. |
-| `ejs` | Render the public technology requirements page from an Express view template. |
 | `mysql2` | MySQL connection pool and parameterized database queries. |
 | `bcrypt`, `jsonwebtoken`, `cookie-parser` | Password hashing, signed-token authentication, and cookie parsing. |
 | `dotenv` | Load environment-based configuration. |
@@ -165,7 +164,6 @@ All JSON APIs are under `/api`. Authentication is an `HttpOnly`, `SameSite=Stric
 
 ```text
 app.js                 Express API and production SPA hosting
-views/technology.ejs   EJS-rendered technology requirements page
 config/db.js           MySQL connection pool
 database/schema.sql    MySQL schema, constraints, indexes, role seeds
 server/middleware/     Authentication and error handling
@@ -173,7 +171,6 @@ server/routes/api.js   REST endpoints and validation
 server/services/       Email, audit logging, overdue/reminder scheduler
 server/scripts/seed.js Initial administrator and categories
 client/src/            React UI, API client, role-aware pages
-client/public/         Static assets for the EJS page
 docs/                  API and requirements documentation
 ```
 
