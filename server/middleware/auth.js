@@ -4,7 +4,15 @@ const db = require("../../config/db");
 function authenticate(req, res, next) {
     const header = req.get("authorization") || "";
     const [scheme, token] = header.split(" ");
+
+    // Prefer persistent server-side sessions for browser requests.
+    if (scheme !== "Bearer" && req.session?.userId) {
+        req.auth = { sub: req.session.userId };
+        return next();
+    }
+
     const jwtToken = scheme === "Bearer" ? token : req.cookies?.ebs_token;
+
     if (!jwtToken) {
         return res.status(401).json({ error: "Authentication required." });
     }
@@ -12,6 +20,7 @@ function authenticate(req, res, next) {
     if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
         return next(new Error("JWT_SECRET must contain at least 32 characters."));
     }
+
     try {
         req.auth = jwt.verify(jwtToken, process.env.JWT_SECRET);
         return next();

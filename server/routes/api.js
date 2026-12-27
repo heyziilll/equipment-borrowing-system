@@ -37,6 +37,21 @@ function parse(schema, input) {
     return schema.parse(input);
 }
 
+function requiredBorrowerEmailDomain(role) {
+    return role === "student"
+        ? process.env.INSTITUTIONAL_EMAIL_DOMAIN || "my.cspc.edu.ph"
+        : process.env.FACULTY_EMAIL_DOMAIN || "edu.ph";
+}
+
+function hasRequiredBorrowerEmailDomain(email, role) {
+    return email.endsWith(`@${requiredBorrowerEmailDomain(role).toLowerCase()}`);
+}
+
+function borrowerEmailDomainError(role) {
+    const roleLabel = role === "student" ? "Students" : "Faculty members";
+    return `${roleLabel} must use an email ending in @${requiredBorrowerEmailDomain(role)}.`;
+}
+
 function tokenHash(token) {
     return crypto.createHash("sha256").update(token).digest("hex");
 }
@@ -95,22 +110,14 @@ router.post("/auth/register", async (req, res) => {
     const registrationSchema = z.object({
         role: z.enum(["student", "faculty"]).default("student"),
         fullName: z.string().trim().min(2).max(160),
-        studentId: z.string().trim().min(3).max(40).optional(),
+        studentId: z.string().trim().min(3).max(40),
         email: emailSchema,
-        program: z.string().trim().min(2).max(120).optional(),
+        program: z.string().trim().min(2).max(120),
         password: passwordSchema
-    }).strict().superRefine((input, context) => {
-        if (input.role === "student" && !input.studentId) {
-            context.addIssue({ code: "custom", path: ["studentId"], message: "Student ID is required for student accounts." });
-        }
-        if (input.role === "student" && !input.program) {
-            context.addIssue({ code: "custom", path: ["program"], message: "Program is required for student accounts." });
-        }
-    });
+    }).strict();
     const input = parse(registrationSchema, req.body);
-    const domain = process.env.INSTITUTIONAL_EMAIL_DOMAIN;
-    if (domain && input.email.split("@")[1] !== domain.toLowerCase()) {
-        return res.status(400).json({ error: "Use your institutional email address." });
+    if (!hasRequiredBorrowerEmailDomain(input.email, input.role)) {
+        return res.status(400).json({ error: borrowerEmailDomainError(input.role) });
     }
     const passwordHash = await bcrypt.hash(input.password, 12);
     const [roles] = await db.execute("SELECT id FROM roles WHERE name = ?", [input.role]);
@@ -165,6 +172,7 @@ router.post("/auth/verify-email", async (req, res) => {
 router.post("/auth/login", async (req, res) => {
     const input = parse(z.object({
         email: emailSchema,
+        accountType: z.enum(["student", "faculty", "staff"]).optional(),
         password: z.string().min(1).max(128).refine(
             (value) => Buffer.byteLength(value, "utf8") <= 72,
             "Password cannot exceed bcrypt's 72-byte input limit."
@@ -183,13 +191,20 @@ router.post("/auth/login", async (req, res) => {
     if (user.account_status !== "active" || !user.email_verified_at) {
         return res.status(403).json({ error: "Verify your email or contact an administrator." });
     }
-    const accessToken = signAccessToken(user);
-    res.cookie("ebs_token", accessToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        maxAge: 60 * 60 * 1000,
-        path: "/api"
+    if (input.accountType) {
+        const roleMatchesSelection = input.accountType === "staff"
+            ? staffRoles.includes(user.role)
+            : user.role === input.accountType;
+        if (!roleMatchesSelection) {
+            return res.status(401).json({ error: "This account does not match the selected sign-in option." });
+        }
+    }
+    await new Promise((resolve, reject) => {
+        req.session.regenerate((error) => error ? reject(error) : resolve());
+    });
+    req.session.userId = user.id;
+    await new Promise((resolve, reject) => {
+        req.session.save((error) => error ? reject(error) : resolve());
     });
     res.json({ user: { id: user.id, email: user.email, fullName: user.fullName, role: user.role, accountHold: Boolean(user.account_hold), mustChangePassword: Boolean(user.mustChangePassword) } });
 });
@@ -217,14 +232,48 @@ router.post("/auth/change-temporary-password", ...passwordUpdateAllowed, async (
     res.json({ message: "Password updated. You can now use your account." });
 });
 
-router.post("/auth/logout", (req, res) => {
-    res.clearCookie("ebs_token", {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        path: "/api"
+router.post("/auth/change-password", ...authRequired, async (req, res) => {
+    const input = parse(z.object({
+        currentPassword: z.string().min(1).max(128),
+        newPassword: passwordSchema
+    }).strict(), req.body);
+    const [rows] = await db.execute("SELECT password_hash FROM users WHERE id = ?", [req.user.id]);
+    if (!await bcrypt.compare(input.currentPassword, rows[0].password_hash)) {
+        return res.status(400).json({ error: "The current password is incorrect." });
+    }
+    if (await bcrypt.compare(input.newPassword, rows[0].password_hash)) {
+        return res.status(400).json({ error: "Choose a new password different from your current password." });
+    }
+    await db.execute(
+        "UPDATE users SET password_hash = ? WHERE id = ?",
+        [await bcrypt.hash(input.newPassword, 12), req.user.id]
+    );
+    await audit(req, "auth.password_changed", "user", req.user.id);
+    res.json({ message: "Password changed successfully." });
+});
+
+router.post("/auth/logout", (req, res, next) => {
+    const clearCookies = () => {
+        res.clearCookie("sid", {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            path: "/"
+        });
+        res.clearCookie("ebs_token", {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "strict",
+            path: "/api"
+        });
+        res.status(204).end();
+    };
+
+    if (!req.session) return clearCookies();
+    req.session.destroy((error) => {
+        if (error) return next(error);
+        return clearCookies();
     });
-    res.status(204).end();
 });
 
 router.post("/auth/forgot-password", async (req, res) => {
@@ -359,18 +408,18 @@ router.delete(
 router.patch("/auth/profile", ...authRequired, async (req, res) => {
     const input = parse(z.object({
         fullName: z.string().trim().min(2).max(160),
-        studentId: z.string().trim().min(3).max(40).nullable().optional(),
+        studentId: z.string().trim().min(3).max(40),
         program: z.string().trim().min(2).max(120).nullable().optional()
     }).strict(), req.body);
-    if (req.user.role === "student" && (!input.studentId || !input.program)) {
-        return res.status(400).json({ error: "Student profiles require a student ID and program." });
+    if (borrowerRoles.includes(req.user.role) && !input.program) {
+        return res.status(400).json({ error: "Borrower profiles require a program." });
     }
     await db.execute(
         `UPDATE users SET full_name = ?,
-             student_id = CASE WHEN ? IN ('student', 'faculty') THEN ? ELSE student_id END,
+             student_id = ?,
              program = CASE WHEN ? IN ('student', 'faculty') THEN ? ELSE program END
          WHERE id = ?`,
-        [input.fullName, req.user.role, input.studentId ?? null, req.user.role, input.program ?? null, req.user.id]
+        [input.fullName, input.studentId, req.user.role, input.program ?? null, req.user.id]
     );
     const [rows] = await db.execute(
         `SELECT u.id, u.student_id AS studentId, u.full_name AS fullName, u.email,
@@ -407,12 +456,15 @@ router.post("/users", ...adminOnly, async (req, res) => {
     const input = parse(z.object({
         role: z.enum(["student", "faculty", "custodian", "administrator"]),
         fullName: z.string().trim().min(2).max(160).optional(),
-        studentId: z.string().trim().min(3).max(40).optional(),
+        studentId: z.string().trim().min(3).max(40),
         email: emailSchema,
         program: z.string().trim().min(2).max(120).optional()
     }).strict(), req.body);
-    if (borrowerRoles.includes(input.role) && (!input.fullName || (input.role === "student" && (!input.studentId || !input.program)))) {
-        return res.status(400).json({ error: "Borrower accounts require a full name; student accounts also require a student ID and program." });
+    if (borrowerRoles.includes(input.role) && (!input.fullName || !input.program || (input.role === "student" && !input.studentId))) {
+        return res.status(400).json({ error: "Borrower accounts require a full name and program; student accounts also require a student ID." });
+    }
+    if (borrowerRoles.includes(input.role) && !hasRequiredBorrowerEmailDomain(input.email, input.role)) {
+        return res.status(400).json({ error: borrowerEmailDomainError(input.role) });
     }
     const [roles] = await db.execute("SELECT id FROM roles WHERE name = ?", [input.role]);
     const isCustodianInvite = input.role === "custodian";
@@ -602,6 +654,40 @@ router.get("/notifications", ...authRequired, async (req, res) => {
     res.json({ notifications: rows });
 });
 
+router.get("/notifications/unread-count", ...authRequired, async (req, res) => {
+    const [rows] = await db.execute(
+        `SELECT COUNT(*) AS count,
+                SUM(type LIKE 'reservation_%') AS reservationCount
+         FROM notifications WHERE user_id = ? AND read_at IS NULL`,
+        [req.user.id]
+    );
+    let reservationCount = Number(rows[0].reservationCount || 0);
+    if (staffRoles.includes(req.user.role)) {
+        const [pending] = await db.execute(
+            "SELECT COUNT(*) AS count FROM reservations WHERE status = 'pending'",
+        );
+        reservationCount = Number(pending[0].count);
+    }
+    res.json({ unreadCount: Number(rows[0].count), reservationCount });
+});
+
+router.post("/notifications/read", ...authRequired, async (req, res) => {
+    await db.execute(
+        "UPDATE notifications SET read_at = NOW() WHERE user_id = ? AND read_at IS NULL",
+        [req.user.id]
+    );
+    res.json({ message: "Notifications marked as read." });
+});
+
+router.post("/notifications/reservations/read", ...authRequired, async (req, res) => {
+    await db.execute(
+        `UPDATE notifications SET read_at = NOW()
+         WHERE user_id = ? AND read_at IS NULL AND type LIKE 'reservation_%'`,
+        [req.user.id]
+    );
+    res.json({ message: "Reservation notifications marked as read." });
+});
+
 router.get("/equipment", ...authRequired, async (req, res) => {
     const query = parse(z.object({
         q: z.string().trim().max(100).optional(),
@@ -640,6 +726,22 @@ router.get("/equipment", ...authRequired, async (req, res) => {
     );
     const [count] = await db.execute(`SELECT COUNT(*) AS total FROM equipment e WHERE ${where}`, params);
     res.json({ equipment: rows, pagination: { page: query.page, limit: query.limit, total: count[0].total } });
+});
+
+router.get("/equipment/:id", ...authRequired, async (req, res) => {
+    const id = parse(z.coerce.number().int().positive(), req.params.id);
+    const [rows] = await db.execute(
+        `SELECT e.id, e.asset_code AS assetCode, e.name, e.description, e.serial_number AS serialNumber,
+                CASE WHEN e.image_data IS NULL THEN NULL
+                  ELSE CONCAT('/api/equipment/', e.id, '/image') END AS imageUrl,
+                e.quantity, e.location, e.status,
+                c.id AS categoryId, c.name AS category
+         FROM equipment e JOIN categories c ON c.id = e.category_id
+         WHERE e.id = ? AND e.archived_at IS NULL`,
+        [id]
+    );
+    if (!rows.length) return res.status(404).json({ error: "Equipment not found." });
+    res.json({ equipment: rows[0] });
 });
 
 const equipmentInput = z.object({
@@ -774,7 +876,7 @@ router.post("/reservations", ...authRequired, async (req, res) => {
         return res.status(400).json({ error: "Choose a future pickup time and a later return time." });
     }
     if (!isCampusServiceTime(pickup) || !isCampusServiceTime(due)) {
-        return res.status(400).json({ error: "Pickup and return times must be Monday through Saturday, 7:30 AM–5:30 PM campus time." });
+        return res.status(400).json({ error: "Pickup and return times must be Monday through Saturday, 7:30 AMâ€“5:30 PM campus time." });
     }
     const connection = await db.getConnection();
     try {
@@ -1052,6 +1154,20 @@ router.post("/reservations/:id/cancel", ...authRequired, async (req, res) => {
     res.json({ message: "Reservation cancelled." });
 });
 
+router.get("/active-loans", ...staffOnly, async (req, res) => {
+    const [rows] = await db.execute(
+        `SELECT bt.id, bt.borrower_id AS borrowerId, bt.due_at AS dueAt, bt.status,
+                u.full_name AS borrowerName, u.email AS borrowerEmail,
+                e.name AS equipmentName, e.asset_code AS assetCode, e.qr_code AS qrCode
+         FROM borrow_transactions bt
+         JOIN users u ON u.id = bt.borrower_id
+         JOIN equipment e ON e.id = bt.equipment_id
+         WHERE bt.status IN ('active', 'overdue')
+         ORDER BY bt.due_at, e.name`
+    );
+    res.json({ loans: rows });
+});
+
 router.post("/checkout", ...staffOnly, async (req, res) => {
     const input = parse(z.object({
         qrCode: z.string().trim().min(3).max(200),
@@ -1176,6 +1292,7 @@ router.get("/receipts/:id/pdf", ...authRequired, async (req, res) => {
 
 router.post("/return", ...staffOnly, async (req, res) => {
     const input = parse(z.object({
+        transactionId: z.string().regex(/^\d+$/),
         qrCode: z.string().trim().min(3).max(200),
         condition: z.enum(["Good", "Damaged", "Missing Parts"]),
         notes: z.string().trim().max(4000).optional(),
@@ -1201,12 +1318,13 @@ router.post("/return", ...staffOnly, async (req, res) => {
             `SELECT bt.id, bt.equipment_id, bt.borrower_id, e.id AS item_id, u.email
              FROM borrow_transactions bt JOIN equipment e ON e.id = bt.equipment_id
              JOIN users u ON u.id = bt.borrower_id
-             WHERE e.qr_code = ? AND bt.status IN ('active','overdue') FOR UPDATE`,
-            [input.qrCode]
+             WHERE bt.id = ? AND (e.qr_code = ? OR e.asset_code = ?)
+               AND bt.status IN ('active','overdue') FOR UPDATE`,
+            [input.transactionId, input.qrCode, input.qrCode]
         );
-        if (rows.length !== 1) {
+        if (!rows.length) {
             await connection.rollback();
-            return res.status(409).json({ error: "No single active loan matches this QR code." });
+            return res.status(409).json({ error: "The selected loan is no longer active, or the QR/asset code does not match its equipment." });
         }
         const loan = rows[0];
         const [returned] = await connection.execute(

@@ -9,6 +9,10 @@ export function canManageInventory(role) {
   return staffRoles.includes(role);
 }
 
+export function canReserveEquipment(status) {
+  return ["Available", "Reserved", "Checked Out"].includes(status);
+}
+
 export function equipmentStatusClass(status) {
   const classes = {
     Available: "bg-emerald-50 text-emerald-800",
