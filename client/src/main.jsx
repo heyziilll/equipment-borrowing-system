@@ -13,7 +13,7 @@ import "./style.css";
 
 const AuthContext = createContext(null);
 const useAuth = () => useContext(AuthContext);
-const borrowerEmailDomains = { student: "my.cspc.edu.ph", faculty: "edu.ph" };
+const borrowerEmailDomains = { student: "my.cspc.edu.ph", faculty: "cspc.edu.ph" };
 const publicDemoMode = import.meta.env.VITE_EBS_DEMO_MODE === "true";
 
 function AuthProvider({ children }) {
