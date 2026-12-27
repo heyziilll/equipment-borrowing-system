@@ -9,6 +9,7 @@ const db = require("../../config/db");
 const { authenticate, allow, allowPasswordUpdate } = require("../middleware/auth");
 const { sendEmail } = require("../services/email");
 const { audit } = require("../services/audit");
+const { hasCapacityForInterval } = require("../services/inventory-capacity");
 
 const router = express.Router();
 const upload = multer({
@@ -1155,16 +1156,13 @@ router.post("/checkout", ...staffOnly, async (req, res) => {
         await connection.beginTransaction();
         const [rows] = await connection.execute(
             `SELECT r.id, r.reservation_code, r.equipment_id, r.borrower_id, r.pickup_at, r.due_at,
-                    r.status AS reservation_status, e.qr_code, e.status AS equipment_status,
-                    e.quantity, e.name AS equipment_name, u.email, u.account_hold
-             FROM reservations r JOIN equipment e ON e.id = r.equipment_id
-             JOIN users u ON u.id = r.borrower_id
+                    r.status AS reservation_status, u.email, u.account_hold
+             FROM reservations r JOIN users u ON u.id = r.borrower_id
              WHERE r.reservation_code = ? FOR UPDATE`,
             [input.reservationCode]
         );
         const row = rows[0];
-        if (!row || row.qr_code !== input.qrCode || ["Under Maintenance", "Lost"].includes(row.equipment_status) ||
-            row.reservation_status !== "approved") {
+        if (!row || row.reservation_status !== "approved") {
             await connection.rollback();
             return res.status(409).json({ error: "QR code or reservation is invalid, or equipment is unavailable." });
         }
@@ -1172,17 +1170,49 @@ router.post("/checkout", ...staffOnly, async (req, res) => {
             await connection.rollback();
             return res.status(403).json({ error: "Borrower account is on hold." });
         }
-        if (new Date(row.pickup_at) > new Date() || new Date(row.due_at) <= new Date()) {
-            await connection.rollback();
-            return res.status(409).json({ error: "This reservation is outside its pickup and return window." });
-        }
-        const [[activeLoans]] = await connection.execute(
-            "SELECT COUNT(*) AS count FROM borrow_transactions WHERE equipment_id = ? AND status IN ('active','overdue')",
+        const [equipmentRows] = await connection.execute(
+            `SELECT qr_code, status, quantity, name
+             FROM equipment WHERE id = ? AND archived_at IS NULL FOR UPDATE`,
             [row.equipment_id]
         );
-        if (Number(activeLoans.count) >= Number(row.quantity)) {
+        const equipment = equipmentRows[0];
+        if (!equipment || equipment.qr_code !== input.qrCode || ["Under Maintenance", "Lost"].includes(equipment.status)) {
             await connection.rollback();
-            return res.status(409).json({ error: "All equipment units are currently checked out." });
+            return res.status(409).json({ error: "QR code or reservation is invalid, or equipment is unavailable." });
+        }
+        const [[timeRow]] = await connection.execute("SELECT NOW() AS currentTime");
+        if (new Date(row.due_at) <= new Date(timeRow.currentTime)) {
+            await connection.rollback();
+            return res.status(409).json({ error: "This reservation's return time has passed." });
+        }
+        const [reservationIntervals] = await connection.execute(
+            `SELECT pickup_at AS startsAt, due_at AS endsAt
+             FROM reservations
+             WHERE equipment_id = ? AND id <> ?
+               AND status IN ('pending','approved')
+               AND pickup_at < ? AND due_at > ?`,
+            [row.equipment_id, row.id, row.due_at, timeRow.currentTime]
+        );
+        const [loanIntervals] = await connection.execute(
+            `SELECT checked_out_at AS startsAt, due_at AS endsAt, status
+             FROM borrow_transactions
+             WHERE equipment_id = ? AND status IN ('active','overdue')
+               AND checked_out_at < ?`,
+            [row.equipment_id, row.due_at]
+        );
+        const currentTime = new Date(timeRow.currentTime);
+        const existingIntervals = [
+            ...reservationIntervals,
+            ...loanIntervals.map((loan) => ({
+                startsAt: loan.startsAt,
+                endsAt: loan.status === "overdue" || new Date(loan.endsAt) <= currentTime
+                    ? row.due_at
+                    : loan.endsAt
+            }))
+        ];
+        if (!hasCapacityForInterval(equipment.quantity, existingIntervals, timeRow.currentTime, row.due_at)) {
+            await connection.rollback();
+            return res.status(409).json({ error: "No unit is available through this reservation's return time." });
         }
         const [overdue] = await connection.execute(
             "SELECT id FROM borrow_transactions WHERE borrower_id = ? AND status IN ('active','overdue') AND due_at < NOW() LIMIT 1",
@@ -1199,7 +1229,7 @@ router.post("/checkout", ...staffOnly, async (req, res) => {
         );
         await connection.execute("UPDATE reservations SET status = 'checked_out' WHERE id = ?", [row.id]);
         await connection.execute("UPDATE equipment SET status = 'Checked Out' WHERE id = ?", [row.equipment_id]);
-        const checkoutNotice = `Staff confirmed that you collected ${row.equipment_name}. It is due back ${new Date(row.due_at).toLocaleString()}.`;
+        const checkoutNotice = `Staff confirmed that you collected ${equipment.name}. It is due back ${new Date(row.due_at).toLocaleString()}.`;
         await connection.execute(
             `INSERT INTO notifications (user_id, type, subject, body, reference_id)
              VALUES (?, 'equipment_collected', 'Equipment pickup confirmed', ?, ?)`,
@@ -1208,7 +1238,7 @@ router.post("/checkout", ...staffOnly, async (req, res) => {
         await connection.execute(
             `INSERT INTO notifications (user_id, type, subject, body, reference_id)
              VALUES (?, 'equipment_collected_staff', 'Equipment pickup recorded', ?, ?)`,
-            [req.user.id, `${row.email} collected ${row.equipment_name}. Due ${new Date(row.due_at).toLocaleString()}.`, String(created.insertId)]
+            [req.user.id, `${row.email} collected ${equipment.name}. Due ${new Date(row.due_at).toLocaleString()}.`, String(created.insertId)]
         );
         await connection.commit();
         const emailSent = await deliverEmail({
