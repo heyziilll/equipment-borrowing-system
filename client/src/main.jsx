@@ -808,7 +808,7 @@ function DeskPage() {
       <div className="space-y-5">
         <section className="card p-5">
           <h2 className="font-semibold">Confirm borrower pickup</h2>
-          <p className="mt-1 text-sm text-slate-500">After physically handing the approved item to the borrower, scan its QR, enter the reservation code, and confirm collection. Both accounts receive a notification.</p>
+          <p className="mt-1 text-sm text-slate-500">Early pickup is allowed only if a unit remains available through the reservation's original return time. After handing over the approved item, scan its QR and enter the reservation code to confirm collection. Both accounts receive a notification.</p>
           <div className="mt-4 space-y-3">
             <Field label="Reservation code" value={reservationCode} onChange={setReservationCode} required />
             <button className="btn-primary inline-flex items-center gap-2" onClick={checkout}><PackageCheck size={16} /> Confirm borrower collected item</button>

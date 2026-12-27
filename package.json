@@ -8,7 +8,7 @@
     "dev": "nodemon app.js",
     "dev:client": "npm run dev --prefix client",
     "build": "npm run build --prefix client",
-    "test": "npm test --prefix client",
+    "test": "npm test --prefix client && node --test server/services/inventory-capacity.test.js",
     "setup:jwt": "node server/scripts/ensure-dev-jwt-secret.js",
     "seed": "node server/scripts/seed.js"
   },

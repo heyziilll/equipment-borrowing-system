@@ -67,7 +67,7 @@ Create payload:
 | POST | `/reservations/:id/reject` | Custodian, administrator | Decline a pending request using `{ reason }`; the reason is shared with the borrower |
 | POST | `/reservations/:id/cancel` | Owner or staff | Cancel pending/approved reservation |
 | GET | `/active-loans` | Custodian, administrator | List each active/overdue loan separately so staff can select the correct borrower and equipment for return |
-| POST | `/checkout` | Custodian, administrator | `{ qrCode, reservationCode }`; only an approved reservation can be checked out. Staff call this after the borrower physically collects the item; records the handover and notifies the borrower and processing staff member. Returns transaction ID, borrower, and due date |
+| POST | `/checkout` | Custodian, administrator | `{ qrCode, reservationCode }`; only an approved reservation can be checked out. Early pickup is allowed when inventory capacity remains available through the original return time; the due date does not change. Staff confirm the physical handover; the borrower and processing staff member are notified. Returns transaction ID, borrower, and due date |
 | GET | `/receipts/:id/pdf` | Transaction borrower or staff | Download checkout receipt |
 | POST | `/return` | Custodian, administrator | `{ transactionId, qrCode, condition, notes?, photo? }`; staff select a specific active loan and confirm its equipment QR value or printed asset code after physically receiving and inspecting it. Records that loan's return and notifies the borrower and processing staff member; non-good condition requires notes and a base64 data URL image (max 5 MiB) |
 | GET | `/damage-reports/:id/photo` | Custodian, administrator | Download protected incident photo |
