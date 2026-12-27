@@ -92,7 +92,6 @@ See `.env.example`. Important settings:
 | `JWT_SECRET`, `JWT_EXPIRES_IN` | Bearer-token signing and expiration configuration; `JWT_SECRET` must contain at least 32 characters |
 | `SESSION_SECRET` | Required; at least 32 characters. Used to sign session cookies |
 | `INSTITUTIONAL_EMAIL_DOMAIN` | Student email domain for registration and borrower invitations (default: `my.cspc.edu.ph`) |
-| `FACULTY_EMAIL_DOMAIN` | Faculty email domain for registration and borrower invitations (default: `edu.ph`) |
 | `MAX_ACTIVE_RESERVATIONS` | Per-borrower active reservation cap |
 | `CAMPUS_TIMEZONE` | IANA campus timezone used for allowed service hours |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Outbound email |
@@ -110,7 +109,7 @@ Borrowers submit requests from the equipment catalogue; submission does not guar
 
 ## Test accounts
 
-No shared/default test passwords are committed. Create the initial administrator through the seed command. Self-registration and administrator-created borrower invitations require student emails to use `INSTITUTIONAL_EMAIL_DOMAIN` (default: `@my.cspc.edu.ph`) and faculty emails to use `FACULTY_EMAIL_DOMAIN` (default: `@edu.ph`). All users provide an ID Number; students and faculty provide a program. The borrower can use the one-time email link or an administrator can explicitly approve a student/faculty account from Administration. In development without SMTP, verification links are shown in the UI. For custodian accounts, an administrator creates the account and receives a one-time temporary password to share privately; the custodian must set a personal password at first sign-in. Seeded `DEMO-*` inventory is sample data and must be checked against real campus stock.
+No shared/default test passwords are committed. Create the initial administrator through the seed command. Self-registration and administrator-created borrower invitations require student emails to use `INSTITUTIONAL_EMAIL_DOMAIN` (default: `@my.cspc.edu.ph`) and faculty emails to end in `@cspc.edu.ph`. All users provide an ID Number; students and faculty provide a program. The borrower can use the one-time email link or an administrator can explicitly approve a student/faculty account from Administration. In development without SMTP, verification links are shown in the UI. For custodian accounts, an administrator creates the account and receives a one-time temporary password to share privately; the custodian must set a personal password at first sign-in. Seeded `DEMO-*` inventory is sample data and must be checked against real campus stock.
 
 ## API
 

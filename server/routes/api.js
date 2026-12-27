@@ -40,7 +40,7 @@ function parse(schema, input) {
 function requiredBorrowerEmailDomain(role) {
     return role === "student"
         ? process.env.INSTITUTIONAL_EMAIL_DOMAIN || "my.cspc.edu.ph"
-        : process.env.FACULTY_EMAIL_DOMAIN || "edu.ph";
+        : "cspc.edu.ph";
 }
 
 function hasRequiredBorrowerEmailDomain(email, role) {
