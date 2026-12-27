@@ -7,6 +7,7 @@ A campus web application for discovering academic equipment, requesting reservat
 ## Features
 
 - React, Vite, Tailwind CSS, React Router, and Axios client.
+- Public technology requirements page rendered by EJS through Express.
 - Express REST API backed by MySQL with role-based permissions.
 - Student and faculty registration, role-specific sign-in with a separate staff sign-in option, email verification, password reset, persistent MySQL-backed sessions for browser authentication, Bearer-token JWT authentication, and logout.
 - Role-specific student, faculty, custodian, and administrator access.
@@ -71,7 +72,7 @@ A campus web application for discovering academic equipment, requesting reservat
    npm run dev:client
    ```
 
-6. Open `http://localhost:5173`. The API listens on port 3000; Vite proxies `/api` and `/health`.
+6. Open `http://localhost:5173`. The API listens on port 3000; Vite proxies `/api`, `/health`, and `/technology`.
 
 Production builds:
 

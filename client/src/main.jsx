@@ -4,7 +4,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate 
 import { Html5QrcodeScanner } from "html5-qrcode";
 import {
   Activity, Archive, ArrowDownToLine, Bell, Boxes, CalendarDays, Check, ChevronRight, CircleAlert,
-  ClipboardList, Clock3, LayoutDashboard, LogOut, PackageCheck, QrCode, Search, ShieldCheck,
+  ClipboardList, Clock3, Code2, LayoutDashboard, LogOut, PackageCheck, QrCode, Search, ShieldCheck,
   Eye, EyeOff, TriangleAlert, Users
 } from "lucide-react";
 import api from "./api";
@@ -142,6 +142,7 @@ function AuthPage({ mode }) {
           <div className="mt-5 flex justify-between text-sm text-slate-600">
             {mode === "login" ? <><Link className="hover:text-blue-700" to="/forgot-password">Forgot password?</Link><Link className="font-medium text-blue-700" to="/register">Create account</Link></> : <Link className="font-medium text-blue-700" to="/login">Back to sign in</Link>}
           </div>
+          <a className="mt-5 inline-block text-sm font-medium text-blue-700 hover:underline" href="/technology">Technology requirements</a>
         </div>
       </section>
     </div>
@@ -207,6 +208,7 @@ const navigation = [
   { to: "/reservations", title: "Reservations", icon: CalendarDays, roles: ["student", "faculty", "custodian", "administrator"] },
   { to: "/notifications", title: "Notifications", icon: Bell, roles: ["student", "faculty", "custodian", "administrator"] },
   { to: "/profile", title: "My profile", icon: Users, roles: ["student", "faculty", "custodian", "administrator"] },
+  { to: "/technology", title: "Technology requirements", icon: Code2, roles: ["student", "faculty", "custodian", "administrator"] },
   { to: "/desk", title: "Checkout & return", icon: QrCode, roles: ["custodian", "administrator"] },
   { to: "/reports", title: "Reports", icon: ClipboardList, roles: ["custodian", "administrator"] },
   { to: "/admin", title: "Administration", icon: ShieldCheck, roles: ["administrator"] }
@@ -235,7 +237,9 @@ function Layout({ children }) {
         const Icon = item.icon; const active = location.pathname === item.to;
         const badgeCount = item.to === "/notifications" ? unreadNotificationCount : item.to === "/reservations" ? reservationNotificationCount : 0;
         const hasBadge = badgeCount > 0;
-        return <Link key={item.to} to={item.to} aria-label={hasBadge ? `${item.title}, ${badgeCount} ${item.to === "/reservations" ? "pending or unread" : "unread"}` : item.title} className={`flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm ${active ? "bg-blue-600 text-white" : "text-slate-300 hover:bg-white/5"}`}><Icon size={17} />{item.title}{hasBadge && <span className="ml-auto rounded-full bg-red-500 px-2 py-0.5 text-[10px] font-bold leading-4 text-white">{badgeCount > 99 ? "99+" : badgeCount}</span>}</Link>;
+        const NavigationLink = item.to === "/technology" ? "a" : Link;
+        const linkTarget = item.to === "/technology" ? { href: item.to } : { to: item.to };
+        return <NavigationLink key={item.to} {...linkTarget} aria-label={hasBadge ? `${item.title}, ${badgeCount} ${item.to === "/reservations" ? "pending or unread" : "unread"}` : item.title} className={`flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm ${active ? "bg-blue-600 text-white" : "text-slate-300 hover:bg-white/5"}`}><Icon size={17} />{item.title}{hasBadge && <span className="ml-auto rounded-full bg-red-500 px-2 py-0.5 text-[10px] font-bold leading-4 text-white">{badgeCount > 99 ? "99+" : badgeCount}</span>}</NavigationLink>;
       })}</nav>
       <div className="mt-8 hidden rounded-xl border border-white/10 p-4 text-xs leading-5 text-slate-400 md:block"><ShieldCheck size={17} className="mb-2 text-emerald-400" />Signed-in access is role restricted. Report account or equipment issues to a custodian.</div>
       <div className="mt-5 flex items-center justify-between border-t border-white/10 px-2 pt-4 md:mt-8"><div className="min-w-0"><div className="truncate text-sm font-medium">{user.email}</div><div className="mt-0.5 text-xs capitalize text-slate-400">{user.role.replace("_", " ")}</div></div><button onClick={logout} title="Sign out" className="rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white"><LogOut size={17} /></button></div>

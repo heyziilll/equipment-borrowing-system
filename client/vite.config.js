@@ -7,7 +7,8 @@ export default defineConfig({
   server: {
     proxy: {
       "/api": "http://localhost:3000",
-      "/health": "http://localhost:3000"
+      "/health": "http://localhost:3000",
+      "/technology": "http://localhost:3000"
     }
   }
 });
