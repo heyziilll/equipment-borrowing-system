@@ -389,6 +389,69 @@ router.patch("/users/:id/name", ...adminOnly, async (req, res) => {
     res.json({ message: "Account name updated." });
 });
 
+router.patch("/users/:id/role", ...adminOnly, async (req, res) => {
+    const id = parse(z.coerce.number().int().positive(), req.params.id);
+    const { role } = parse(z.object({
+        role: z.enum(["student", "faculty", "custodian", "administrator"])
+    }).strict(), req.body);
+    const connection = await db.getConnection();
+    let previousRole;
+    try {
+        await connection.beginTransaction();
+        const [users] = await connection.execute(
+            `SELECT u.email, u.full_name AS fullName, u.student_id AS studentId, u.program,
+                    u.account_status AS accountStatus, r.name AS role
+             FROM users u JOIN roles r ON r.id = u.role_id
+             WHERE u.id = ? FOR UPDATE`,
+            [id]
+        );
+        const account = users[0];
+        if (!account) {
+            await connection.rollback();
+            return res.status(404).json({ error: "User not found." });
+        }
+        previousRole = account.role;
+        if (role === previousRole) {
+            await connection.commit();
+            return res.json({ message: "Account already has this role." });
+        }
+        if (Number(id) === Number(req.user.id) && previousRole === "administrator") {
+            await connection.rollback();
+            return res.status(400).json({ error: "You cannot change your own administrator role." });
+        }
+        if (borrowerRoles.includes(role)) {
+            if (!account.fullName || !account.studentId || !account.program) {
+                await connection.rollback();
+                return res.status(400).json({ error: "Borrower accounts require a full name, ID number, and program." });
+            }
+            if (!hasRequiredBorrowerEmailDomain(account.email, role)) {
+                await connection.rollback();
+                return res.status(400).json({ error: borrowerEmailDomainError(role) });
+            }
+        }
+        if (previousRole === "administrator" && account.accountStatus === "active") {
+            const [administrators] = await connection.execute(
+                `SELECT u.id FROM users u JOIN roles r ON r.id = u.role_id
+                 WHERE r.name = 'administrator' AND u.account_status = 'active' FOR UPDATE`
+            );
+            if (administrators.length <= 1) {
+                await connection.rollback();
+                return res.status(409).json({ error: "The last active administrator cannot be assigned a different role." });
+            }
+        }
+        const [roles] = await connection.execute("SELECT id FROM roles WHERE name = ?", [role]);
+        await connection.execute("UPDATE users SET role_id = ? WHERE id = ?", [roles[0].id, id]);
+        await connection.commit();
+        await audit(req, "user.role_changed", "user", id, { from: previousRole, to: role });
+        res.json({ message: `Account role changed from ${previousRole} to ${role}. Existing credentials and profile data were preserved.` });
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally {
+        connection.release();
+    }
+});
+
 router.post("/users", ...adminOnly, async (req, res) => {
     const input = parse(z.object({
         role: z.enum(["student", "faculty", "custodian", "administrator"]),
