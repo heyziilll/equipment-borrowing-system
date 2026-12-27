@@ -912,6 +912,7 @@ function ResetPasswordPage() {
 }
 
 function AdminPage() {
+  const { user } = useAuth();
   const [accounts, setAccounts] = useState([]);
   const [form, setForm] = useState({ role: "student", fullName: "", studentId: "", email: "", program: "" });
   const [category, setCategory] = useState({ name: "", description: "" });
@@ -919,7 +920,7 @@ function AdminPage() {
   const [actionLinks, setActionLinks] = useState(null);
   const [temporaryCredential, setTemporaryCredential] = useState(null);
   const [error, setError] = useState(false);
-  const load = () => api.get("/users").then(({ data }) => setAccounts(data.users)).catch((e) => showError(e));
+  const load = () => api.get("/users").then(({ data }) => setAccounts(data.users.map((account) => ({ ...account, selectedRole: account.role })))).catch((e) => showError(e));
   const showError = (e) => { setError(true); setNotice(e.response?.data?.error || "Request failed."); };
   useEffect(() => { load(); }, []);
   useEffect(() => {
@@ -969,6 +970,21 @@ function AdminPage() {
     try { await api.patch(`/users/${account.id}/status`, { status }); setNotice(`Account ${status}.`); setError(false); load(); }
     catch (e) { showError(e); }
   }
+  async function changeRole(account) {
+    const role = account.selectedRole;
+    if (role === account.role) return;
+    if (!window.confirm(`Change ${account.email}'s role from ${account.role} to ${role}? The existing password, verification status, and profile data will be preserved.`)) {
+      setAccounts((current) => current.map((item) => item.id === account.id ? { ...item, selectedRole: item.role } : item));
+      return;
+    }
+    try {
+      const { data } = await api.patch(`/users/${account.id}/role`, { role });
+      setError(false); setNotice(data.message); load();
+    } catch (e) {
+      setAccounts((current) => current.map((item) => item.id === account.id ? { ...item, selectedRole: item.role } : item));
+      showError(e);
+    }
+  }
   async function saveAccountName(account) {
     try {
       const { data } = await api.patch(`/users/${account.id}/name`, { fullName: account.fullName });
@@ -1013,14 +1029,19 @@ function AdminPage() {
     </div>
     <section id="user-accounts" className="card mt-5 p-5">
       <h2 className="font-semibold">User accounts</h2>
-      <p className="mt-1 text-sm text-slate-500">Admin approval allows borrower sign-in without verifying mailbox ownership. Approve only people whose campus identity you have checked.</p>
+      <p className="mt-1 text-sm text-slate-500">Admin approval allows borrower sign-in without verifying mailbox ownership. Approve only people whose campus identity you have checked. Role changes preserve existing credentials and profile data.</p>
       <div className="table-scroll mt-4">
         <table className="w-full min-w-[900px] text-left text-sm">
           <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{["Email", "Role", "ID Number", "Program", "Verified / approved", "Account", "Actions"].map((column) => <th className="px-3 py-3" key={column}>{column}</th>)}</tr></thead>
           <tbody className="divide-y divide-slate-100">
             {accounts.map((account) => <tr key={account.id}>
               <td className="px-3 py-3"><div className="flex min-w-56 items-center gap-2"><input className="field min-w-0 py-2" aria-label={`Full name for ${account.email}`} value={account.fullName || ""} placeholder="Enter actual name" onChange={(event) => setAccounts((current) => current.map((item) => item.id === account.id ? { ...item, fullName: event.target.value } : item))} /><button className="shrink-0 font-medium text-blue-700" onClick={() => saveAccountName(account)}>Save</button></div></td>
-              <td className="px-3 py-3 capitalize">{account.role}</td>
+              <td className="px-3 py-3"><div className="flex items-center gap-2">
+                <select className="field py-2 capitalize" aria-label={`Role for ${account.email}`} value={account.selectedRole || account.role} disabled={Number(account.id) === Number(user?.id)} onChange={(event) => setAccounts((current) => current.map((item) => item.id === account.id ? { ...item, selectedRole: event.target.value } : item))}>
+                  {["student", "faculty", "custodian", "administrator"].map((role) => <option key={role} value={role}>{role}</option>)}
+                </select>
+                {account.selectedRole !== account.role && <button className="shrink-0 font-medium text-blue-700" onClick={() => changeRole(account)}>Save role</button>}
+              </div></td>
               <td className="px-3 py-3">{account.studentId || "—"}</td>
               <td className="px-3 py-3">{account.program || "—"}</td>
               <td className="px-3 py-3">{account.emailVerifiedAt ? "Yes" : "Pending"}</td>
