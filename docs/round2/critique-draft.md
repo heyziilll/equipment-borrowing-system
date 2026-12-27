@@ -1,108 +1,109 @@
 # Round 2 Critique — Counterpart Group (Equipment Borrowing System)
+
 ---
 
 ## 1. Round 1 Critique Verification
 
 | Original Critique | Verification Result | Evidence |
 |---|---|---|
-| Missing CSRF protection on state-changing forms | CSRF middleware and token validation were added. | Issue #41; PR #58; `tests/routes.test.js` |
-| Students could access another student's borrowing request by changing the record ID. | Backend ownership validation was added, with unauthorized requests expected to return 403 or 404. | Issue #42; PR #60; `TC-SEC-01_Student_Request_Isolation.png` |
-| Overlapping reservation schedules were allowed for the same equipment. | Server-side reservation overlap validation was added. | Issue #43; PR #62; `TC-REQ-04_Overlapping_Reservation.png` |
-| Lack of automated regression testing. | Vitest tests and mutation checks were added. | Issue #44; PR #64; `docs/testing/test-run.txt` |
-| Equipment return review and quantity restoration needed clearer tracking. | A quick return review workflow was added. | Issue #45; PR #66; `TC-RET-01_Mark_as_Returned.png` and `TC-RET-02_Quantity_Restoration.png` |
+| Missing CSRF protection on state-changing forms | CSRF middleware and token validation were documented as implemented. | Issue #41; PR #58; `tests/routes.test.js` |
+| Students could access another student's borrowing request by changing the record ID. | Backend ownership validation was documented in `routes/requestRoutes.js`, with unauthorized access expected to return 403 or 404. | Issue #42; PR #60; `TC-SEC-01_Student_Request_Isolation.png` |
+| Overlapping reservation schedules were allowed for the same equipment. | Server-side date overlap validation and centralized validation helpers were added. | Issue #43; PR #62; `tests/validation.test.js` |
+| Lack of automated regression testing. | Vitest test files and mutation checks were added. | Issue #44; PR #64; `docs/testing/test-run.txt` |
+| Equipment return review and quantity restoration needed clearer tracking. | A quick return review workflow was documented and added. | Issue #45; PR #66; `TC-RET-01_Mark_as_Returned.png`; `TC-RET-02_Quantity_Restoration.png` |
 
-## 2. Critique Findings
+## 2. Round 2 Review Findings
 
-### Finding R2-01 — Reservation Ownership Verification
+### R2-01 — Reservation Ownership and Access Control
 
 **Steps**
 1. Log in using an authorized student test account.
 2. Open a reservation belonging to that account.
 3. Change the reservation ID to another test user's record ID.
-4. Check the server response and whether the other reservation details are accessible.
+4. Check whether the other reservation can be accessed.
 
-**Result:** The counterpart's Round 1 records document an ownership-validation correction through PR #60. Unauthorized access is expected to return HTTP 403 or 404. The deployed behavior still needs direct confirmation.
+**Result:** The Round 1 documentation shows that backend ownership validation was added. Unauthorized access is expected to return HTTP 403 or 404. Live retesting is still required to confirm the deployed behavior.
 
 **Violates:** Broken Access Control and reservation ownership requirements if unauthorized records remain accessible.
 
-**Severity:** No new vulnerability confirmed from the available repository evidence.
+**Severity:** No new vulnerability confirmed.
 
-**Recommend:** Verify the ownership check on the deployed application using two authorized test accounts and retain the actual response as evidence.
+**Recommendation:** Retest the ownership restriction using two authorized test accounts and retain the actual response as evidence.
 
 ---
 
-### Finding R2-02 — Purpose Field Input Validation
+### R2-02 — Purpose Field Validation and XSS Handling
 
 **Steps**
 1. Log in using an authorized borrower test account.
 2. Open the equipment reservation form.
-3. Enter a reasonably over-limit value in the Purpose field.
+3. Enter an over-limit value in the Purpose field.
 4. Enter the harmless test string `<script>alert('XSS')</script>`.
-5. Submit the form and inspect how the input is handled when displayed.
+5. Submit and inspect how the input is handled when displayed.
 
-**Result:** The available review record does not establish whether the deployed application rejects overlong input or safely handles the script string. These behaviors require verification before a vulnerability can be confirmed.
+**Result:** The available repository review does not establish whether overlong input is rejected or whether the script string is safely escaped. No new vulnerability is confirmed without the actual test result.
 
 **Violates:** Input validation, data integrity, and cross-site scripting prevention requirements if unsafe input is accepted or executed.
 
-**Severity:** Not assigned; dependent on the actual test result.
+**Severity:** Not assigned.
 
-**Recommend:** Apply server-side length validation and safely encode user-provided text before displaying it.
+**Recommendation:** Apply server-side length validation and safely encode user-provided content before displaying it.
 
 ---
 
-### Finding R2-03 — Authentication Cookie Security
+### R2-03 — Authentication Session Cookie Security
 
 **Steps**
-1. Log in using an authorized test account.
-2. Open the browser Developer Tools.
+1. Log in using an authorized test account on the counterpart's deployed application.
+2. Open browser Developer Tools.
 3. Navigate to Application and select Cookies.
 4. Inspect the authentication cookie's HttpOnly, Secure, and SameSite attributes.
 5. Check the production authentication configuration.
 
-**Result:** The available screenshots do not establish the actual cookie attributes of the deployed counterpart system. The live configuration must be inspected before identifying a session-security issue.
+**Result:** The available repository screenshots do not establish the deployed cookie attributes. Live inspection is required before identifying a session-security issue.
 
-**Violates:** Secure session management and authentication requirements if the required cookie protections are missing.
+**Violates:** Secure session management and authentication requirements if required cookie protections are missing.
 
-**Severity:** Not assigned; dependent on the actual cookie configuration.
+**Severity:** Not assigned.
 
-**Recommend:** Configure HttpOnly cookies, enable Secure for HTTPS deployments, apply an appropriate SameSite policy, and require a strong production JWT secret.
+**Recommendation:** Use HttpOnly cookies, enable Secure for HTTPS deployments, configure an appropriate SameSite policy, and require a strong production JWT secret.
 
 ---
 
 ## 3. Additional Security Checks
 
-| Security Check | Expected Result |
-|---|---|
-| CSRF Protection | Requests without a valid CSRF token should be rejected. |
-| SQL Injection | The test input `' OR 1=1 --` should not bypass authentication. |
-| Role-Based Access | Ordinary users should not access staff or administrator pages. |
-| Overlong Input | Excessive input should be rejected through appropriate validation. |
-| Round 1 Fixes | Previously reported issues should remain corrected in the deployed application. |
+| Security Check | Expected Result | Review Status |
+|---|---|---|
+| CSRF Protection | Requests without a valid CSRF token should be rejected. | Live verification required |
+| SQL Injection | The test input `' OR 1=1 --` should not bypass authentication. | Live verification required |
+| Role-Based Access | Ordinary users should not access staff or administrator pages. | Live verification required |
+| Overlong Input | Excessive input should be rejected through validation. | Live verification required |
+| Round 1 Fixes | Previously reported issues should remain corrected on the deployed application. | Live verification required |
 
 ## 4. Testing Summary
 
 | Category | Result |
 |---|---:|
-| Round 1 Issues Reviewed | 5 |
+| Round 1 Critique Items Reviewed | 5 |
 | Round 1 Fixes Documented | 5 |
-| New Confirmed Vulnerabilities | 0 from the available evidence |
-| Critical Findings | 0 confirmed |
-| Major Findings | 0 confirmed |
-| Minor Findings | 0 confirmed |
-| Additional Live Checks Requiring Evidence | 3 |
+| New Confirmed Vulnerabilities | 0 from repository evidence |
+| Critical Findings Confirmed | 0 |
+| Major Findings Confirmed | 0 |
+| Minor Findings Confirmed | 0 |
+| Additional Security Checks | 5 |
 
 ## 5. Overall Evaluation
 
-The counterpart's repository documents several improvements made after the Round 1 critique, including CSRF protection, reservation ownership validation, reservation conflict checking, automated tests, and an improved return review workflow.
+The counterpart's repository documents several improvements following the Round 1 critique. These include CSRF protection, reservation ownership validation, overlapping reservation prevention, automated regression testing, and an improved equipment return review workflow.
 
-The main areas requiring further verification are reservation ownership enforcement, purpose field input handling, and authentication cookie security on the deployed application.
+The main areas for further review are reservation ownership enforcement, input validation and XSS handling, and authentication session security.
 
-These checks are important because the system manages borrower information, equipment reservations, and staff operations. Any additional issue should be reported only after it has been reproduced and supported by evidence.
+The documented changes provide a basis for checking whether the reported issues have been addressed. The corresponding live application must still be tested before any new security vulnerability can be confirmed.
 
 ## 6. Recommendations
 
-1. Recheck reservation ownership restrictions on the deployed application.
-2. Verify server-side validation and safe handling of borrower input.
-3. Inspect authentication cookie attributes in the deployed environment.
-4. Repeat the CSRF, SQL injection, and role-access checks using authorized test accounts.
-5. Retain screenshots and actual test responses for every confirmed finding.
+1. Verify reservation ownership restrictions on the deployed application.
+2. Check server-side validation and safe handling of borrower input.
+3. Inspect authentication cookie attributes in the production environment.
+4. Repeat the CSRF, SQL injection, and role-based access checks using authorized test accounts.
+5. Keep screenshots and actual test responses as evidence for every confirmed finding.
