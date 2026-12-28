@@ -305,12 +305,43 @@ function EquipmentPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
   const [editing, setEditing] = useState(null);
+  const equipmentRequest = useRef(0);
+  const searchTimeout = useRef(null);
   const editSectionRef = useRef(null);
   const [qr, setQr] = useState(null);
   const qrSectionRef = useRef(null);
   const [newItem, setNewItem] = useState({ assetCode: "", name: "", categoryId: "", quantity: "1", location: "", description: "", serialNumber: "" });
-  const load = () => api.get("/equipment", { params: { q: query, category: category || undefined, status: status || undefined } }).then(({ data }) => setRows(data.equipment)).catch((e) => { setError(true); setMessage(e.response?.data?.error || "Equipment could not be loaded."); });
-  useEffect(() => { load(); api.get("/categories").then(({ data }) => setCategories(data.categories)).catch(() => {}); }, []);
+  const load = useCallback(() => {
+    const requestId = ++equipmentRequest.current;
+    return api.get("/equipment", { params: { q: query, category: category || undefined, status: status || undefined } })
+      .then(({ data }) => {
+        if (requestId === equipmentRequest.current) setRows(data.equipment);
+      })
+      .catch((e) => {
+        if (requestId === equipmentRequest.current) {
+          setError(true);
+          setMessage(e.response?.data?.error || "Equipment could not be loaded.");
+        }
+      });
+  }, [query, category, status]);
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      searchTimeout.current = null;
+      load();
+    }, query.trim() ? 300 : 0);
+    searchTimeout.current = timeout;
+    return () => {
+      window.clearTimeout(timeout);
+      if (searchTimeout.current === timeout) searchTimeout.current = null;
+      equipmentRequest.current += 1;
+    };
+  }, [load, query]);
+  useEffect(() => { api.get("/categories").then(({ data }) => setCategories(data.categories)).catch(() => {}); }, []);
+  function searchImmediately() {
+    if (searchTimeout.current !== null) window.clearTimeout(searchTimeout.current);
+    searchTimeout.current = null;
+    load();
+  }
   useEffect(() => {
     if (editing) editSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [editing]);
@@ -363,7 +394,7 @@ function EquipmentPage() {
     } catch (e) { setError(true); setMessage(e.response?.data?.error || "QR code could not be loaded."); }
   }
   return <><PageHeading eyebrow="Equipment catalogue" title="Find your equipment" /><Notice message={message} error={error} />
-    <section className="card p-4 sm:p-5"><div className="grid gap-3 md:grid-cols-[1fr_210px_210px_auto]"><div className="relative min-w-0"><input className="field min-w-0 pr-11" placeholder="Search equipment or asset code" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && load()} /><button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" aria-label="Search equipment" title="Search equipment" onClick={load}><Search size={17} /></button></div><select className="field" value={category} onChange={(e) => { setCategory(e.target.value); }}><option value="">All categories</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select><select className="field" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All statuses</option>{["Available", "Reserved", "Checked Out", "Under Maintenance", "Lost"].map((s) => <option key={s}>{s}</option>)}</select><button className="btn-primary" onClick={load}>Search</button></div>
+    <section className="card p-4 sm:p-5"><div className="grid gap-3 md:grid-cols-[1fr_210px_210px_auto]"><div className="relative min-w-0"><input className="field min-w-0 pr-11" placeholder="Search equipment or asset code" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && searchImmediately()} /><button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" aria-label="Search equipment" title="Search equipment" onClick={searchImmediately}><Search size={17} /></button></div><select className="field" value={category} onChange={(e) => { setCategory(e.target.value); }}><option value="">All categories</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select><select className="field" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All statuses</option>{["Available", "Reserved", "Checked Out", "Under Maintenance", "Lost"].map((s) => <option key={s}>{s}</option>)}</select><button className="btn-primary" onClick={searchImmediately}>Search</button></div>
       <div className="table-scroll mt-5"><table className="w-full min-w-[900px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>{["Equipment", "Asset code", "Category", "Location", "Quantity", "Status", "Action"].map((h) => <th className="px-4 py-3 font-semibold" key={h}>{h}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{rows.map((item) => <tr key={item.id}><td className="px-4 py-4"><div className="flex items-center gap-3">{item.imageUrl && <img src={item.imageUrl} alt="" className="h-10 w-10 rounded-lg object-cover" />}<span><b className="block text-slate-800">{item.name}</b><span className="text-xs text-slate-500">{item.description}</span></span></div></td><td className="px-4 py-4 font-mono text-xs">{item.assetCode}</td><td className="px-4 py-4">{item.category}</td><td className="px-4 py-4">{item.location}</td><td className="px-4 py-4">{item.quantity}</td><td className="px-4 py-4"><span className={`rounded-full px-2.5 py-1 text-xs ${equipmentStatusClass(item.status)}`}>{item.status}</span></td><td className="px-4 py-4"><div className="flex items-center gap-3">{canBorrow(user.role) && canReserveEquipment(item.status) && <Link to={`/reserve/${item.id}`} className="font-semibold text-blue-700">Reserve</Link>}{canManageInventory(user.role) && <><button className="font-semibold text-blue-700" onClick={() => { setEditing(item.id); setNewItem({ assetCode: item.assetCode, name: item.name, categoryId: String(item.categoryId), quantity: String(item.quantity), location: item.location, description: item.description || "", status: item.status, serialNumber: item.serialNumber || "" }); }}>Edit</button><label className="cursor-pointer font-semibold text-slate-600">Image<input className="hidden" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => uploadImage(item, e.target.files?.[0])} /></label><button className="font-semibold text-slate-600" onClick={() => showQr(item)}>QR</button>{user.role === "administrator" && <button className="font-semibold text-red-600" onClick={() => archiveItem(item)}>Archive</button>}</>}</div></td></tr>)}</tbody></table>{!rows.length && <div className="py-12 text-center text-sm text-slate-500"><Archive className="mx-auto mb-2 text-slate-300" />No matching equipment found.</div>}</div>
     </section>
     {qr && <section ref={qrSectionRef} className="card mt-5 flex flex-wrap items-center gap-5 p-5"><img src={qr.image} alt={`QR code for ${qr.name}`} className="h-32 w-32" /><div><h2 className="font-semibold">{qr.name} QR code</h2><p className="mt-1 font-mono text-xs text-slate-500">{rows.find((item) => item.id === qr.id)?.qrCode}</p><button className="mt-3 text-sm font-semibold text-blue-700" onClick={() => setQr(null)}>Close</button></div></section>}
